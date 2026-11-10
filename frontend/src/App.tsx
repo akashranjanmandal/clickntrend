@@ -23,20 +23,31 @@ import OrderTracking from './pages/OrderTracking';
 import OrderConfirmation from './pages/OrderConfirmation';
 import ProductPage from './pages/ProductPage';
 import ComboPage from './pages/ComboPage';
+import Login from './pages/account/Login';
+import Account from './pages/account/Account';
+import Wishlist from './pages/account/Wishlist';
+import { ThemeProvider } from './themes/ThemeContext';
+import { AuthProvider } from './context/AuthContext';
+import { WishlistProvider } from './context/WishlistContext';
+import { ShopConfigProvider } from './context/ShopConfigContext';
 
 function App() {
   return (
     // reducedMotion="user": skip transform animations for visitors who ask for less motion
     <MotionConfig reducedMotion="user">
+    <ThemeProvider>
     <Router>
+      <ShopConfigProvider>
+      <AuthProvider>
+      <WishlistProvider>
       <CartProvider>
         {/* Renders every toast() message in the shop and admin (was missing, so none ever showed) */}
         <Toaster
           position="bottom-center"
           toastOptions={{
             duration: 3000,
-            style: { background: '#1A1A1A', color: '#fff', borderRadius: '9999px', padding: '10px 18px', fontSize: '14px' },
-            success: { iconTheme: { primary: '#D4AF37', secondary: '#1A1A1A' } },
+            style: { background: 'rgb(var(--c-ink))', color: '#fff', borderRadius: '9999px', padding: '10px 18px', fontSize: '14px' },
+            success: { iconTheme: { primary: 'rgb(var(--c-accent))', secondary: 'rgb(var(--c-ink))' } },
           }}
           containerStyle={{ zIndex: 9999 }}
         />
@@ -52,6 +63,10 @@ function App() {
             <Route path="/order-confirmation" element={<OrderConfirmation />} />
             <Route path="/product/:id" element={<ProductPage />} />
             <Route path="/combo/:id" element={<ComboPage />} />
+            {/* Customer accounts */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             {/* Help, policy and legal pages */}
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
@@ -68,7 +83,11 @@ function App() {
           <Route path="/admin" element={<AdminLogin />} />
         </Routes>
       </CartProvider>
+      </WishlistProvider>
+      </AuthProvider>
+      </ShopConfigProvider>
     </Router>
+    </ThemeProvider>
     </MotionConfig>
   );
 }

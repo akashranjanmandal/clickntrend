@@ -1,218 +1,108 @@
-import React, { useState, useEffect } from 'react';
-import { getImageUrl } from '../utils/helpers';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Clock, Gift } from 'lucide-react';
-import { apiFetch, uploadFetch } from '../utils/api';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { X } from 'lucide-react';
+import { publicFetch } from '../utils/api';
 import { PopupConfig } from '../types';
 
-interface PopupProps {
-  onClose: () => void;
+const HIDE_ON = ['/checkout', '/login', '/order-confirmation', '/account'];
+const seenKey = (id: string) => `gftd_popup_${id}`;
+
+/** Whether this visitor should see the popup again, following the admin's frequency setting */
+const due = (p: PopupConfig) => {
+  if (p.display_frequency === 'always') return true;
+  try {
+    if (p.display_frequency === 'once_per_session') return !sessionStorage.getItem(seenKey(p.id));
+    const last = Number(localStorage.getItem(seenKey(p.id)) || 0);
+    return Date.now() - last > 24 * 3600 * 1000;
+  } catch { return true; }
+};
+const markSeen = (p: PopupConfig) => {
+  try { sessionStorage.setItem(seenKey(p.id), '1'); localStorage.setItem(seenKey(p.id), String(Date.now())); } catch { /* ignore */ }
+};
+
+/** Countdown only to the offer's real end date (never a timer that restarts for each visitor) */
+function useCountdown(end?: string) {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!end) return;
+    const tick = () => setLeft(Math.max(0, new Date(end).getTime() - Date.now()));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [end]);
+  return left;
 }
 
-const Popup: React.FC<PopupProps> = ({ onClose }) => {
+/** Offer popup set in Admin → Popups. Appears after a short visit, never during checkout. */
+export default function Popup() {
   const [popup, setPopup] = useState<PopupConfig | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [timeLeft, setTimeLeft] = useState({ hours: 0, minutes: 0, seconds: 0 });
-  const [sessionId] = useState(() => Math.random().toString(36).substring(7));
-
-  // Get initial timer from localStorage or API
-  const getInitialTimer = (popupData: PopupConfig) => {
-    const savedTimer = localStorage.getItem(`popup_timer_${popupData.id}`);
-    if (savedTimer) {
-      return JSON.parse(savedTimer);
-    }
-    return {
-      hours: popupData.timer_hours,
-      minutes: popupData.timer_minutes,
-      seconds: popupData.timer_seconds
-    };
-  };
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const hidden = HIDE_ON.some(p => location.pathname.startsWith(p));
+  const left = useCountdown(popup?.timer_enabled ? popup.end_date : undefined);
 
   useEffect(() => {
-    fetchPopup();
+    publicFetch('/api/popups/active').then((p: PopupConfig | null) => p && due(p) && setPopup(p)).catch(() => {});
   }, []);
 
+  // Show after 8 seconds or once the visitor has scrolled a bit — whichever comes first
   useEffect(() => {
-    if (popup?.timer_enabled) {
-      // Load saved timer state
-      const savedTimer = getInitialTimer(popup);
-      setTimeLeft(savedTimer);
+    if (!popup || hidden || open) return;
+    const show = () => { setOpen(true); markSeen(popup); publicFetch('/api/popups/track-view', { method: 'POST', body: JSON.stringify({ popup_id: popup.id, session_id: sessionId() }) }).catch(() => {}); cleanup(); };
+    const onScroll = () => { if (window.scrollY > window.innerHeight * 0.8) show(); };
+    const timer = window.setTimeout(show, 8000);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const cleanup = () => { window.clearTimeout(timer); window.removeEventListener('scroll', onScroll); };
+    return cleanup;
+  }, [popup, hidden, open]);
 
-      const timer = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev.hours === 0 && prev.minutes === 0 && prev.seconds === 0) {
-            clearInterval(timer);
-            return prev;
-          }
-
-          let newSeconds = prev.seconds - 1;
-          let newMinutes = prev.minutes;
-          let newHours = prev.hours;
-
-          if (newSeconds < 0) {
-            newSeconds = 59;
-            newMinutes -= 1;
-          }
-
-          if (newMinutes < 0) {
-            newMinutes = 59;
-            newHours -= 1;
-          }
-
-          const newTime = {
-            hours: newHours,
-            minutes: newMinutes,
-            seconds: newSeconds
-          };
-
-          // Save to localStorage
-          localStorage.setItem(`popup_timer_${popup.id}`, JSON.stringify(newTime));
-          
-          return newTime;
-        });
-      }, 1000);
-
-      return () => clearInterval(timer);
-    }
-  }, [popup]);
-
-  const fetchPopup = async () => {
-    try {
-      const data = await apiFetch('/api/popups/active');
-      setPopup(data);
-      
-      if (data) {
-        await apiFetch('/api/popups/track-view', {
-          method: 'POST',
-          body: JSON.stringify({ 
-            popup_id: data.id,
-            session_id: sessionId 
-          }),
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching popup:', error);
-    } finally {
-      setLoading(false);
-    }
+  if (!popup) return null;
+  const close = () => setOpen(false);
+  const click = () => {
+    publicFetch('/api/popups/track-click', { method: 'POST', body: JSON.stringify({ popup_id: popup.id, session_id: sessionId() }) }).catch(() => {});
+    close();
   };
-
-  const handleCTAClick = async () => {
-    if (popup) {
-      await apiFetch('/api/popups/track-click', {
-        method: 'POST',
-        body: JSON.stringify({ 
-          popup_id: popup.id,
-          session_id: sessionId 
-        }),
-      });
-    }
-    window.location.href = popup?.cta_link || '/products?category=holi';
-  };
-
-  if (loading || !popup) return null;
+  const cta = popup.cta_link && popup.cta_link.startsWith('/') ? popup.cta_link : '/products';
+  const h = left != null ? Math.floor(left / 3600000) : 0, m = left != null ? Math.floor(left / 60000) % 60 : 0, s = left != null ? Math.floor(left / 1000) % 60 : 0;
 
   return (
     <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50"
-        onClick={onClose}
-      >
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.9, opacity: 0 }}
-          className="relative bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Close Button */}
-          <button
-            onClick={onClose}
-            className="absolute top-3 right-3 z-10 p-1.5 bg-white/90 rounded-full shadow-md hover:bg-gray-100 transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
-
-          {/* Image Section */}
-          <div className="relative h-32 bg-gradient-to-r from-orange-400 to-pink-400">
-            {popup.image_url ? (
-              <img
-                src={getImageUrl(popup.image_url)}
-                alt={popup.title}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="flex items-center justify-center h-full">
-                <Gift className="w-12 h-12 text-white/30" />
+      {open && !hidden && (
+        <>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px]" onClick={close} />
+          <motion.div role="dialog" aria-label={popup.title}
+            initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            className="fixed inset-x-0 bottom-0 z-[91] mx-auto w-full max-w-3xl overflow-hidden rounded-t-3xl bg-white md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:rounded-3xl">
+            <button onClick={close} aria-label="Close" className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow hover:bg-white"><X className="h-4 w-4" /></button>
+            <div className="grid md:grid-cols-2">
+              {popup.image_url && <img src={popup.image_url} alt="" className="h-48 w-full object-cover md:h-full" />}
+              <div className={`flex flex-col justify-center p-6 md:p-10 ${popup.image_url ? '' : 'md:col-span-2 md:text-center'}`}>
+                {popup.discount_text && <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-theme-accent-dark">{popup.discount_text}</p>}
+                {popup.discount_value && <p className="mt-2 font-serif text-5xl font-light text-theme-ink md:text-6xl">{popup.discount_value}</p>}
+                <h2 className="mt-3 font-serif text-2xl font-light text-theme-ink">{popup.title}</h2>
+                {popup.description && <p className="mt-2 text-sm leading-relaxed text-gray-600">{popup.description}</p>}
+                {popup.offer_text && <p className="mt-4 rounded-xl bg-theme-paper px-4 py-3 text-sm font-medium text-theme-ink">{popup.offer_text}</p>}
+                {left != null && left > 0 && (
+                  <p className="mt-4 text-sm text-gray-600">Offer ends in <span className="font-semibold tabular-nums text-theme-ink">{h}h {String(m).padStart(2, '0')}m {String(s).padStart(2, '0')}s</span></p>
+                )}
+                <Link to={cta} onClick={click} className="mt-6 inline-flex items-center justify-center rounded-full bg-theme-ink px-7 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-theme-accent-dark">
+                  {popup.cta_text || 'Shop now'}
+                </Link>
+                <button onClick={close} className="mt-3 text-xs text-gray-500 underline-offset-2 hover:underline">No thanks</button>
               </div>
-            )}
-            
-            {/* Discount Badge */}
-            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-3">
-              <span className="text-white font-bold text-lg">
-                {popup.discount_text.replace('{value}', popup.discount_value)}
-              </span>
             </div>
-          </div>
-
-          {/* Content Section */}
-          <div className="p-4">
-            <h3 className="font-bold text-gray-800 mb-1">{popup.title}</h3>
-            <p className="text-sm text-gray-600 mb-3">{popup.description}</p>
-
-            {/* Timer */}
-            {popup.timer_enabled && (
-              <div className="mb-3">
-                <p className="text-xs text-gray-500 mb-1 flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {popup.offer_text}
-                </p>
-                <div className="flex gap-1.5">
-                  <div className="flex-1 bg-gray-100 rounded-lg py-1.5 text-center">
-                    <span className="text-lg font-bold text-orange-500">
-                      {String(timeLeft.hours).padStart(2, '0')}
-                    </span>
-                    <span className="text-xs text-gray-500 block">hrs</span>
-                  </div>
-                  <div className="flex-1 bg-gray-100 rounded-lg py-1.5 text-center">
-                    <span className="text-lg font-bold text-orange-500">
-                      {String(timeLeft.minutes).padStart(2, '0')}
-                    </span>
-                    <span className="text-xs text-gray-500 block">min</span>
-                  </div>
-                  <div className="flex-1 bg-gray-100 rounded-lg py-1.5 text-center">
-                    <span className="text-lg font-bold text-orange-500">
-                      {String(timeLeft.seconds).padStart(2, '0')}
-                    </span>
-                    <span className="text-xs text-gray-500 block">sec</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* CTA Button */}
-            <button
-              onClick={handleCTAClick}
-              className="w-full bg-orange-500 text-white py-2.5 rounded-lg font-medium text-sm hover:bg-orange-600 transition-colors flex items-center justify-center gap-1.5"
-            >
-              <Gift className="h-4 w-4" />
-              {popup.cta_text} • {popup.cash_on_delivery_text}
-            </button>
-
-            {/* Prepaid Discount */}
-            {popup.prepaid_discount_text && (
-              <p className="text-xs text-center text-green-600 mt-2">
-                💳 {popup.prepaid_discount_text}
-              </p>
-            )}
-          </div>
-        </motion.div>
-      </motion.div>
+          </motion.div>
+        </>
+      )}
     </AnimatePresence>
   );
-};
+}
 
-export default Popup;
+function sessionId() {
+  try {
+    let id = sessionStorage.getItem('gftd_sid');
+    if (!id) { id = Math.random().toString(36).slice(2, 12); sessionStorage.setItem('gftd_sid', id); }
+    return id;
+  } catch { return 'anon'; }
+}

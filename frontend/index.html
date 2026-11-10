@@ -1,6 +1,17 @@
 <!doctype html>
 <html lang="en-IN">
   <head>
+    <!-- Apply the last festival theme before the first paint (no colour flash). The server-rendered pages set data-theme themselves. -->
+    <script>
+      try {
+        var p = new URLSearchParams(location.search).get('theme') || sessionStorage.getItem('gftd_theme_preview');
+        var c = JSON.parse(localStorage.getItem('gftd_theme') || 'null');
+        var ok = function (t) { return t && /^[a-z-]{3,24}$/.test(t); };
+        // an admin preview (?theme=…) always wins; otherwise keep the server's theme, else the last one seen
+        if (ok(p)) document.documentElement.dataset.theme = p;
+        else if (!document.documentElement.dataset.theme && c && ok(c.id)) document.documentElement.dataset.theme = c.id;
+      } catch (e) {}
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>GFTD — The Art of Gifting | Personalised Gifts &amp; Gift Combos</title>
@@ -60,26 +71,9 @@
         ]
       }
     </script>
-    <!-- Meta Pixel Code -->
-    <script>
-      !function(f,b,e,v,n,t,s)
-      {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-      n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-      if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-      n.queue=[];t=b.createElement(e);t.async=!0;
-      t.src=v;s=b.getElementsByTagName(e)[0];
-      s.parentNode.insertBefore(t,s)}(window, document,'script',
-      'https://connect.facebook.net/en_US/fbevents.js');
-      fbq('init', '957937870042397');
-      fbq('track', 'PageView');
-    </script>
-    <!-- End Meta Pixel Code -->
+    <!-- Meta Pixel loads only after the visitor accepts cookies (src/utils/consent.ts) -->
   </head>
   <body>
-    <!-- Meta Pixel noscript fallback (must be in body, not head) -->
-    <noscript><img height="1" width="1" style="display:none"
-      src="https://www.facebook.com/tr?id=957937870042397&ev=PageView&noscript=1"
-    /></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

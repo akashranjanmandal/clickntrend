@@ -1,0 +1,241 @@
+/* Festival theme colours — one block per theme (ids match themes.ts and backend/src/utils/themeSettings.ts).
+ * Values are "R G B" so Tailwind can add opacity: rgb(var(--c-accent) / 0.3).
+ * Any element with data-theme="…" gets that theme (used by the admin preview). */
+:root, [data-theme="default"] {
+  --c-accent: 212 175 55;
+  --c-accent-light: 232 207 115;
+  --c-accent-dark: 184 148 46;
+  --c-ink: 26 26 26;
+  --c-paper: 245 245 240;
+  --c-wine: 128 0 32;
+  --c-festive: 212 175 55;
+  --c-hero-1: 20 18 16;
+  --c-hero-2: 35 29 23;
+  --c-hero-3: 58 44 28;
+  --c-hero-ink: 255 255 255;
+  --c-on-accent: 26 26 26;
+}
+[data-theme="durga-puja"] {
+  --c-accent: 200 16 46;
+  --c-accent-light: 233 75 90;
+  --c-accent-dark: 158 11 35;
+  --c-ink: 43 10 10;
+  --c-paper: 255 248 238;
+  --c-wine: 122 12 28;
+  --c-festive: 232 163 23;
+  --c-hero-1: 74 6 16;
+  --c-hero-2: 122 12 28;
+  --c-hero-3: 179 18 43;
+  --c-hero-ink: 255 248 238;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="lakshmi-puja"] {
+  --c-accent: 217 154 11;
+  --c-accent-light: 242 193 78;
+  --c-accent-dark: 168 116 5;
+  --c-ink: 42 27 5;
+  --c-paper: 255 250 240;
+  --c-wine: 140 28 19;
+  --c-festive: 194 24 91;
+  --c-hero-1: 61 31 2;
+  --c-hero-2: 107 58 5;
+  --c-hero-3: 161 94 7;
+  --c-hero-ink: 255 250 240;
+  --c-on-accent: 42 27 5;
+}
+[data-theme="diwali"] {
+  --c-accent: 255 159 28;
+  --c-accent-light: 255 193 94;
+  --c-accent-dark: 217 119 6;
+  --c-ink: 27 15 46;
+  --c-paper: 255 247 236;
+  --c-wine: 91 26 140;
+  --c-festive: 255 209 102;
+  --c-hero-1: 14 6 25;
+  --c-hero-2: 34 16 61;
+  --c-hero-3: 59 18 96;
+  --c-hero-ink: 255 247 236;
+  --c-on-accent: 27 15 46;
+}
+[data-theme="bhai-phota"] {
+  --c-accent: 232 93 4;
+  --c-accent-light: 244 140 6;
+  --c-accent-dark: 184 74 2;
+  --c-ink: 45 22 6;
+  --c-paper: 255 246 238;
+  --c-wine: 157 2 8;
+  --c-festive: 246 196 83;
+  --c-hero-1: 58 22 5;
+  --c-hero-2: 106 44 8;
+  --c-hero-3: 164 74 11;
+  --c-hero-ink: 255 246 238;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="christmas"] {
+  --c-accent: 193 18 31;
+  --c-accent-light: 230 57 70;
+  --c-accent-dark: 141 11 22;
+  --c-ink: 11 38 24;
+  --c-paper: 248 246 240;
+  --c-wine: 45 106 79;
+  --c-festive: 212 175 55;
+  --c-hero-1: 6 23 14;
+  --c-hero-2: 11 38 24;
+  --c-hero-3: 20 69 47;
+  --c-hero-ink: 255 255 255;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="new-year"] {
+  --c-accent: 212 175 55;
+  --c-accent-light: 241 215 122;
+  --c-accent-dark: 168 135 31;
+  --c-ink: 10 15 36;
+  --c-paper: 246 244 238;
+  --c-wine: 31 42 92;
+  --c-festive: 192 192 200;
+  --c-hero-1: 5 8 26;
+  --c-hero-2: 10 15 36;
+  --c-hero-3: 31 42 92;
+  --c-hero-ink: 255 255 255;
+  --c-on-accent: 10 15 36;
+}
+[data-theme="saraswati-puja"] {
+  --c-accent: 224 168 0;
+  --c-accent-light: 255 213 79;
+  --c-accent-dark: 176 132 0;
+  --c-ink: 46 34 0;
+  --c-paper: 255 251 234;
+  --c-wine: 193 68 14;
+  --c-festive: 232 93 4;
+  --c-hero-1: 92 67 0;
+  --c-hero-2: 138 101 0;
+  --c-hero-3: 199 148 0;
+  --c-hero-ink: 255 251 234;
+  --c-on-accent: 46 34 0;
+}
+[data-theme="valentines"] {
+  --c-accent: 214 51 108;
+  --c-accent-light: 240 101 149;
+  --c-accent-dark: 166 30 77;
+  --c-ink: 58 10 30;
+  --c-paper: 255 245 247;
+  --c-wine: 134 46 156;
+  --c-festive: 247 131 172;
+  --c-hero-1: 46 6 22;
+  --c-hero-2: 92 10 42;
+  --c-hero-3: 166 30 77;
+  --c-hero-ink: 255 245 247;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="dol-jatra"] {
+  --c-accent: 230 73 128;
+  --c-accent-light: 247 131 172;
+  --c-accent-dark: 194 37 92;
+  --c-ink: 43 18 64;
+  --c-paper: 255 253 247;
+  --c-wine: 112 72 232;
+  --c-festive: 250 176 5;
+  --c-hero-1: 59 18 80;
+  --c-hero-2: 123 31 106;
+  --c-hero-3: 194 37 92;
+  --c-hero-ink: 255 253 247;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="poila-baisakh"] {
+  --c-accent: 200 16 46;
+  --c-accent-light: 229 56 59;
+  --c-accent-dark: 158 11 35;
+  --c-ink: 58 26 0;
+  --c-paper: 255 253 248;
+  --c-wine: 122 12 28;
+  --c-festive: 244 163 0;
+  --c-hero-1: 90 11 20;
+  --c-hero-2: 142 15 34;
+  --c-hero-3: 200 16 46;
+  --c-hero-ink: 255 253 248;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="rabindra-jayanti"] {
+  --c-accent: 139 94 52;
+  --c-accent-light: 176 137 104;
+  --c-accent-dark: 111 69 24;
+  --c-ink: 42 33 24;
+  --c-paper: 251 247 239;
+  --c-wine: 74 103 65;
+  --c-festive: 201 162 39;
+  --c-hero-1: 42 33 24;
+  --c-hero-2: 67 52 34;
+  --c-hero-3: 94 74 48;
+  --c-hero-ink: 251 247 239;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="jamai-sasthi"] {
+  --c-accent: 224 122 31;
+  --c-accent-light: 244 162 89;
+  --c-accent-dark: 184 95 18;
+  --c-ink: 44 26 5;
+  --c-paper: 255 248 236;
+  --c-wine: 58 125 68;
+  --c-festive: 242 193 78;
+  --c-hero-1: 58 34 5;
+  --c-hero-2: 107 63 12;
+  --c-hero-3: 161 94 20;
+  --c-hero-ink: 255 248 236;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="rakhi"] {
+  --c-accent: 232 89 12;
+  --c-accent-light: 255 146 43;
+  --c-accent-dark: 191 72 0;
+  --c-ink: 43 26 14;
+  --c-paper: 255 248 240;
+  --c-wine: 95 61 196;
+  --c-festive: 252 196 25;
+  --c-hero-1: 46 20 6;
+  --c-hero-2: 92 42 12;
+  --c-hero-3: 160 64 16;
+  --c-hero-ink: 255 248 240;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="mothers-day"] {
+  --c-accent: 194 37 92;
+  --c-accent-light: 230 73 128;
+  --c-accent-dark: 150 32 71;
+  --c-ink: 59 31 43;
+  --c-paper: 255 247 248;
+  --c-wine: 156 54 181;
+  --c-festive: 243 165 193;
+  --c-hero-1: 59 31 43;
+  --c-hero-2: 107 44 69;
+  --c-hero-3: 161 58 99;
+  --c-hero-ink: 255 247 248;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="fathers-day"] {
+  --c-accent: 28 111 214;
+  --c-accent-light: 77 171 247;
+  --c-accent-dark: 21 84 168;
+  --c-ink: 11 31 51;
+  --c-paper: 245 248 251;
+  --c-wine: 212 175 55;
+  --c-festive: 116 192 252;
+  --c-hero-1: 6 18 31;
+  --c-hero-2: 11 31 51;
+  --c-hero-3: 23 58 94;
+  --c-hero-ink: 255 255 255;
+  --c-on-accent: 255 255 255;
+}
+[data-theme="eid"] {
+  --c-accent: 43 138 62;
+  --c-accent-light: 81 207 102;
+  --c-accent-dark: 30 107 47;
+  --c-ink: 11 34 20;
+  --c-paper: 250 248 240;
+  --c-wine: 212 175 55;
+  --c-festive: 233 196 106;
+  --c-hero-1: 4 20 10;
+  --c-hero-2: 11 34 20;
+  --c-hero-3: 23 64 42;
+  --c-hero-ink: 250 248 240;
+  --c-on-accent: 255 255 255;
+}

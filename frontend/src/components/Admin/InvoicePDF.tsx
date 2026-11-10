@@ -110,11 +110,11 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({ order: rawOrder, onClose }) => 
             onClick={handlePrint}
             className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 text-sm font-medium"
           >
-            💾 Save Invoice (PDF)
+            Save invoice (PDF)
           </button>
           {onClose && (
             <button onClick={onClose} className="px-4 py-2 border rounded-lg text-sm hover:bg-gray-100">
-              ✕ Close
+              Close
             </button>
           )}
         </div>
@@ -182,7 +182,7 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({ order: rawOrder, onClose }) => 
                   {(item.color_name || item.size_name) && (
                     <p className="text-gray-400 text-xs">{[item.color_name, item.size_name].filter(Boolean).join(' / ')}</p>
                   )}
-                  {item.customization && <p className="text-purple-500 text-xs">✦ Customized</p>}
+                  {item.customization && <p className="text-purple-500 text-xs">Customised</p>}
                 </td>
                 <td className="p-2 text-center">{item.quantity}</td>
                 <td className="p-2 text-right">{formatCurrency(item.price)}</td>

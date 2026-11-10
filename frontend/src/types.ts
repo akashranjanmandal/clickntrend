@@ -1,5 +1,9 @@
 export interface Product {
   id: string;
+  /** Admin highlight tags still in force (new, bestseller, trending, featured, limited) */
+  badges?: string[];
+  occasions?: string[];
+  recipients?: string[];
   name: string;
   description: string;
   price: number;
@@ -71,6 +75,10 @@ export interface CustomizationData {
 
 export interface Combo {
   id: string;
+  /** Admin highlight tags still in force (new, bestseller, trending, featured, limited) */
+  badges?: string[];
+  occasions?: string[];
+  recipients?: string[];
   name: string;
   description: string;
   discount_percentage?: number;

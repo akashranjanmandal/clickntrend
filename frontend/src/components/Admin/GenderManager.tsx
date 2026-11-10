@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { apiFetch } from '../../utils/api';
 import { Gender } from '../../types';
 
-const ICON_SUGGESTIONS = ['👨', '👩', '🧑‍🤝‍🧑', '👦', '👧', '👶', '🧒', '👴', '👵', '💑', '🎁', '✨'];
+const ICON_SUGGESTIONS: string[] = []; // emoji are not shown in the shop
 
 const emptyForm = { name: '', display_name: '', icon: '', is_active: true };
 

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import express from 'express';
 import { pool } from '../utils/db';
+import { getCurrentTheme } from '../utils/themeSettings';
 
 /**
  * Server-rendered HTML for the main shop pages.
@@ -97,9 +98,12 @@ function renderPage(p: PageData): string | null {
     .replace(/<div id="root">\s*<\/div>/, `<div id="root">${p.body}</div>`);
 }
 
-function send(res: express.Response, next: express.NextFunction, page: PageData) {
-  const html = renderPage(page);
+async function send(res: express.Response, next: express.NextFunction, page: PageData) {
+  let html = renderPage(page);
   if (!html) return next(); // no built frontend found: let nginx/static handling take over
+  // Festival theme on the <html> tag, so the page is drawn in the right colours from the first paint
+  const theme = await getCurrentTheme().then(t => t.theme).catch(() => 'default');
+  html = html.replace(/<html([^>]*)>/i, (_m, attrs) => `<html${attrs.replace(/\sdata-theme="[^"]*"/, '')} data-theme="${theme}">`);
   res.status(page.status || 200);
   res.set('Content-Type', 'text/html; charset=utf-8');
   res.set('Cache-Control', 'public, max-age=300');

@@ -3,9 +3,12 @@ import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/helpers';
 import toast from 'react-hot-toast';
 import { loadCashfree, savePendingPayment, clearPendingPayment, verifyCashfreePayment } from '../utils/cashfree';
-import { Wallet, Truck, Tag, CheckCircle,Ruler, XCircle, ArrowLeft, ShoppingBag, Gift, AlertCircle, Sparkles, MapPin, Loader2 } from 'lucide-react';
+import { Lock, Wallet, Truck, Tag, CheckCircle,Ruler, XCircle, ArrowLeft, ShoppingBag, Gift, AlertCircle, Sparkles, MapPin, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { apiFetch } from '../utils/api';
+import { apiFetch, publicFetch } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+import GoogleSignIn from '../components/GoogleSignIn';
+import { Address, formatAddress } from '../components/AddressForm';
 import { useSeo } from '../utils/seo';
 import { detectAddress } from '../utils/geolocation';
 
@@ -84,10 +87,38 @@ const Checkout: React.FC = () => {
     }
   }, []);
 
+  /* ---------------- ACCOUNT: sign-in + saved addresses ---------------- */
+  const { user, loading: authLoading } = useAuth();
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [saveAddress, setSaveAddress] = useState(true);
+
+  const applyAddress = (a: Address) => {
+    setSelectedAddressId(a.id || null);
+    setFormData(prev => ({ ...prev, name: a.name, phone: a.phone, alt_phone: a.alt_phone || '', address: a.address, city: a.city, state: a.state, pincode: a.pincode }));
+    setFieldErrors({});
+  };
+
   useEffect(() => {
-    if (items.length) fillFromLocation();
+    if (!user) return;
+    setFormData(prev => ({ ...prev, name: prev.name || user.name || '', email: prev.email || user.email, phone: prev.phone || user.phone || '' }));
+    publicFetch('/api/account/addresses').then((list: Address[]) => {
+      if (!Array.isArray(list)) return;
+      setAddresses(list);
+      const def = list.find(a => a.is_default) || list[0];
+      if (def) applyAddress(def);
+    }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [user?.id]);
+
+  /** A new address typed at checkout is saved to the account (if the box is ticked) */
+  const rememberAddress = async () => {
+    if (!user || selectedAddressId || !saveAddress) return;
+    await publicFetch('/api/account/addresses', {
+      method: 'POST',
+      body: JSON.stringify({ name: formData.name, phone: formData.phone, alt_phone: formData.alt_phone, address: formData.address, city: formData.city, state: formData.state, pincode: formData.pincode }),
+    }).catch(() => {});
+  };
 
   /* ---------------- CALCULATIONS ---------------- */
   const subtotal = total;
@@ -105,11 +136,13 @@ const Checkout: React.FC = () => {
   const shippingProgress = Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
 
   /* ---------------- HELPERS ---------------- */
+  const ADDRESS_FIELDS = ['name', 'phone', 'alt_phone', 'address', 'city', 'state', 'pincode'];
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (ADDRESS_FIELDS.includes(name)) setSelectedAddressId(null);
     if (fieldErrors[name]) {
       setFieldErrors(prev => ({ ...prev, [name]: '' }));
     }
@@ -214,7 +247,7 @@ const Checkout: React.FC = () => {
       if (data.valid) {
         setAppliedCoupon(data.coupon);
         setCouponDiscount(data.coupon.discount_amount);
-        setCouponSuccess(`✨ Coupon applied! You saved ₹${data.coupon.discount_amount}`);
+        setCouponSuccess(`Coupon applied. You saved ₹${data.coupon.discount_amount}`);
       } else {
         throw new Error(data.message || 'Invalid coupon');
       }
@@ -287,32 +320,26 @@ const Checkout: React.FC = () => {
         email: formData.email,
         phone: formData.phone,
         alt_phone: formData.alt_phone,
-        address: fullAddress,
+        address: formData.address.trim(),
         city: formData.city,
         state: formData.state,
         pincode: formData.pincode,
         special_requests: formData.special_requests || '',
       };
 
-      console.log('📦 Sending COD request:', requestBody);
-
       const response = await apiFetch('/api/orders/cod', {
         method: 'POST',
         body: JSON.stringify(requestBody),
       });
 
-      console.log('✅ COD Response:', response);
-
       // Extract order ID from response
       const orderId = extractOrderId(response);
       
       if (orderId) {
-        console.log('🎉 Order placed! Order ID:', orderId);
         clearCart();
         // Redirect to confirmation page
         navigate(`/order-confirmation?orderId=${orderId}`);
       } else {
-        console.warn('⚠️ No order ID in response, but order was placed');
         alert('Order placed successfully!');
         clearCart();
         navigate('/');
@@ -332,6 +359,14 @@ const Checkout: React.FC = () => {
    */
   const handlePricingError = (error: any): boolean => {
     const code = error?.data?.code;
+    if (code === 'LOGIN_REQUIRED') {
+      navigate('/login?next=/checkout&reason=checkout');
+      return true;
+    }
+    if (code === 'ACCOUNT_BLOCKED') {
+      toast.error(error.message, { duration: 8000 });
+      return true;
+    }
     if (code === 'PRICE_CHANGED') {
       if (Array.isArray(error.data.items)) updatePrices(error.data.items);
       toast.error(error.message, { duration: 7000 });
@@ -371,7 +406,7 @@ const Checkout: React.FC = () => {
         email: formData.email,
         phone: formData.phone,
         alt_phone: formData.alt_phone,
-        address: getFullAddress(),
+        address: formData.address.trim(),
         city: formData.city,
         state: formData.state,
         pincode: formData.pincode,
@@ -417,6 +452,12 @@ const Checkout: React.FC = () => {
   };
 
   const handlePlaceOrder = async () => {
+    if (!user) {
+      toast.error('Please sign in with Google to place your order.');
+      document.getElementById('checkout-signin')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (validateForm()) await rememberAddress();
     if (paymentMethod === 'online') {
       await handleOnlinePayment();
     } else {
@@ -491,41 +532,34 @@ const Checkout: React.FC = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-6 md:py-12">
-      <div className="max-w-6xl mx-auto">
-        {/* Back Button */}
-        <button
-          onClick={() => navigate('/cart')}
-          className="flex items-center text-gray-600 mb-4 md:hidden hover:text-premium-gold transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5 mr-1" />
-          Back to Cart
-        </button>
+    <div className="min-h-screen bg-gray-50 px-4 py-6 md:py-10">
+      <div className="mx-auto max-w-6xl">
 
-        <h1 className="text-2xl md:text-3xl lg:text-4xl font-serif font-bold mb-6 md:mb-8 text-center">
-          Secure <span className="text-premium-gold">Checkout</span>
-        </h1>
+        <div className="mb-6 flex items-end justify-between gap-4 md:mb-8">
+          <h1 className="font-serif text-3xl font-light text-theme-ink md:text-4xl">Checkout</h1>
+          <p className="flex items-center gap-1.5 text-xs text-gray-500"><Lock className="h-3.5 w-3.5" />Secure payment</p>
+        </div>
 
-        <div className="grid lg:grid-cols-2 gap-6 md:gap-8">
+        <div className="grid gap-6 lg:grid-cols-[1fr_420px] lg:gap-8">
           {/* Order Summary */}
-          <div className="order-1 lg:order-1">
-            <div className="bg-white rounded-xl md:rounded-2xl shadow-lg p-4 md:p-6 sticky top-20">
+          <div className="order-1 lg:order-2">
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 md:p-6 lg:sticky lg:top-36">
               <h2 className="text-xl md:text-2xl font-serif font-semibold mb-4 md:mb-6">Order Summary</h2>
               
               {/* Free Shipping Progress Bar */}
-              <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-green-50 rounded-xl border border-blue-100">
+              <div className="mb-6 p-4 bg-gradient-to-r bg-theme-paper rounded-xl">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
-                    <Truck className="h-5 w-5 text-blue-600" />
+                    <Truck className="h-5 w-5 text-theme-ink" />
                     <span className="font-medium text-gray-700">Free Shipping</span>
                   </div>
                   {shippingCharge === 0 ? (
                     <span className="text-green-600 font-semibold flex items-center gap-1">
                       <CheckCircle className="h-4 w-4" />
-                      You're eligible! 🎉
+                      You're eligible!
                     </span>
                   ) : (
-                    <span className="text-blue-600 font-medium">
+                    <span className="text-theme-ink font-medium">
                       Add ₹{amountToFreeShipping.toLocaleString()} more
                     </span>
                   )}
@@ -545,7 +579,7 @@ const Checkout: React.FC = () => {
                     </p>
                     <button
                       onClick={() => navigate('/products')}
-                      className="w-full py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
+                      className="w-full py-2.5 bg-theme-ink text-white rounded-lg hover:bg-theme-ink transition-colors flex items-center justify-center gap-2 text-sm font-medium"
                     >
                       <ShoppingBag className="h-4 w-4" />
                       Shop ₹{amountToFreeShipping.toLocaleString()} more
@@ -630,9 +664,35 @@ const Checkout: React.FC = () => {
           </div>
 
           {/* Customer Details Form */}
-          <div className="order-2 lg:order-2">
-            <div className="bg-white rounded-xl md:rounded-2xl shadow-lg p-4 md:p-6">
+          <div className="order-2 lg:order-1">
+            <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 md:p-6">
+              {!user ? (
+                <div id="checkout-signin" className="rounded-xl border border-premium-gold/30 bg-premium-cream/40 p-5 text-center">
+                  <h2 className="text-xl font-serif font-semibold">Sign in to place your order</h2>
+                  <p className="mx-auto mt-2 max-w-sm text-sm text-gray-600">One tap with Google. Your order, tracking and saved addresses stay in your account.</p>
+                  <div className="mt-5">{authLoading ? <Loader2 className="mx-auto h-5 w-5 animate-spin text-premium-gold" /> : <GoogleSignIn />}</div>
+                </div>
+              ) : (<>
               <h2 className="text-xl md:text-2xl font-serif font-semibold mb-4 md:mb-6">Shipping Details</h2>
+
+              {addresses.length > 0 && (
+                <div className="mb-5">
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">Deliver to</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {addresses.map(a => (
+                      <button key={a.id} type="button" onClick={() => applyAddress(a)}
+                        className={`rounded-xl border p-3 text-left text-sm transition-colors ${selectedAddressId === a.id ? 'border-premium-gold bg-premium-cream/60 ring-1 ring-premium-gold' : 'border-gray-200 hover:border-premium-gold/50'}`}>
+                        <p className="font-medium">{a.label || a.name}{a.is_default && <span className="ml-2 text-[10px] uppercase text-premium-gold">Default</span>}</p>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-gray-600">{a.name} · {a.phone} · {formatAddress(a)}</p>
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => { setSelectedAddressId(null); setFormData(prev => ({ ...prev, address: '', city: '', state: '', pincode: '', alt_phone: '' })); }}
+                      className={`rounded-xl border border-dashed p-3 text-left text-sm ${selectedAddressId === null ? 'border-premium-gold text-premium-gold' : 'border-gray-300 text-gray-600'}`}>
+                      + Use a new address
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Location Autofill */}
               <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 bg-premium-cream/50 border border-premium-gold/20 rounded-lg">
@@ -724,7 +784,7 @@ const Checkout: React.FC = () => {
                 <div className="border-t pt-3 md:pt-4 mt-3 md:mt-4">
                   <h3 className="font-medium mb-2 md:mb-3 flex items-center text-sm md:text-base">
                     <Tag className="h-4 w-4 mr-2" />
-                    Got a coupon? 🏷️
+                    Got a coupon?
                   </h3>
                   
                   {appliedCoupon ? (
@@ -759,7 +819,7 @@ const Checkout: React.FC = () => {
                     <>
                       {items.every(item => item.type === 'combo') ? (
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-700">
-                          🚫 Coupons are not applicable on combo orders
+                          Coupons are not applicable on combo orders
                         </div>
                       ) : (
                         <>
@@ -828,6 +888,13 @@ const Checkout: React.FC = () => {
                   </div>
                 </div>
 
+                {!selectedAddressId && (
+                  <label className="flex items-center gap-2 text-sm text-gray-600">
+                    <input type="checkbox" checked={saveAddress} onChange={e => setSaveAddress(e.target.checked)} />
+                    Save this address to my account
+                  </label>
+                )}
+
                 {/* Special Requests */}
                 <div>
                   <label className="block text-xs md:text-sm font-medium mb-1 md:mb-2">Special Requests</label>
@@ -872,6 +939,7 @@ const Checkout: React.FC = () => {
                   </p>
                 </div>
               </div>
+              </>)}
             </div>
           </div>
         </div>

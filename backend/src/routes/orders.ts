@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth';
 import { getPaymentSettings } from '../utils/paymentSettings';
 import { priceOrder, assertTotalsMatch, withServerPrices, PricingError } from '../utils/pricing';
 import { ORDER_NUMBER_LOCK } from '../utils/orderNumber';
+import { currentCustomer, requireOrderingCustomer } from '../middleware/customer';
 import {
   sendOrderConfirmationEmail,
   sendAdminNotification,
@@ -134,7 +135,8 @@ router.patch('/:id/status', requireAuth, async (req: Request, res: Response) => 
 });
 
 // Create COD order (public)
-router.post('/cod', async (req: Request, res: Response) => {
+router.post('/cod', requireOrderingCustomer, async (req: Request, res: Response) => {
+  const customer = (await currentCustomer(req))!;
   try {
     // Checkout sends the order fields at the top level; also accept { order_data: {...} }
     const order_data = req.body?.order_data ?? req.body;
@@ -186,6 +188,7 @@ router.post('/cod', async (req: Request, res: Response) => {
         status: 'pending',
         created_at: now,
         updated_at: now,
+        customer_id: customer.id,
       };
 
       const result = await client.query(
@@ -193,8 +196,8 @@ router.post('/cod', async (req: Request, res: Response) => {
            (custom_order_id, items, subtotal, shipping_charge, cod_charge, coupon_code, coupon_discount,
             total_amount, customer_name, customer_email, customer_phone, customer_alt_phone, special_requests,
             shipping_address, shipping_city, shipping_state, shipping_pincode,
-            shipping_country, payment_method, status, created_at, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
+            shipping_country, payment_method, status, created_at, updated_at, customer_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
          RETURNING *`,
         Object.values(orderRecord)
       );
@@ -212,6 +215,8 @@ router.post('/cod', async (req: Request, res: Response) => {
           await client.query(`UPDATE coupons SET used_count = used_count + 1, updated_at = $1 WHERE id = $2`, [now, coupon.id]);
         }
       }
+      // Remember the phone on the account (pre-fills the next checkout)
+      if (orderRecord.customer_phone) await client.query('UPDATE customers SET phone = $1, updated_at = NOW() WHERE id = $2', [orderRecord.customer_phone, customer.id]);
       await client.query('COMMIT');
     } catch (txError) {
       await client.query('ROLLBACK').catch(() => {});

@@ -7,17 +7,31 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Used across Layout, CategoryCard and PremiumLoader (text-gold, border-gold/20, …)
+        // Every colour follows the active festival theme (CSS variables in src/themes/themes.css)
         gold: {
-          DEFAULT: '#D4AF37',
-          light: '#E8CF73',
-          dark: '#B8942E',
+          DEFAULT: 'rgb(var(--c-accent) / <alpha-value>)',
+          light: 'rgb(var(--c-accent-light) / <alpha-value>)',
+          dark: 'rgb(var(--c-accent-dark) / <alpha-value>)',
         },
         premium: {
-          gold: '#D4AF37',
-          charcoal: '#1A1A1A',
-          cream: '#F5F5F0',
-          burgundy: '#800020',
+          gold: 'rgb(var(--c-accent) / <alpha-value>)',
+          charcoal: 'rgb(var(--c-ink) / <alpha-value>)',
+          cream: 'rgb(var(--c-paper) / <alpha-value>)',
+          burgundy: 'rgb(var(--c-wine) / <alpha-value>)',
+        },
+        theme: {
+          accent: 'rgb(var(--c-accent) / <alpha-value>)',
+          'accent-light': 'rgb(var(--c-accent-light) / <alpha-value>)',
+          'accent-dark': 'rgb(var(--c-accent-dark) / <alpha-value>)',
+          ink: 'rgb(var(--c-ink) / <alpha-value>)',
+          paper: 'rgb(var(--c-paper) / <alpha-value>)',
+          wine: 'rgb(var(--c-wine) / <alpha-value>)',
+          festive: 'rgb(var(--c-festive) / <alpha-value>)',
+          'hero-1': 'rgb(var(--c-hero-1) / <alpha-value>)',
+          'hero-2': 'rgb(var(--c-hero-2) / <alpha-value>)',
+          'hero-3': 'rgb(var(--c-hero-3) / <alpha-value>)',
+          'hero-ink': 'rgb(var(--c-hero-ink) / <alpha-value>)',
+          'on-accent': 'rgb(var(--c-on-accent) / <alpha-value>)',
         },
       },
       fontFamily: {
@@ -28,8 +42,18 @@ export default {
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',
         'slide-up': 'slideUp 0.3s ease-out',
+        'spin-slow': 'spin-slow 60s linear infinite',
+        marquee: 'marquee 40s linear infinite',
       },
       keyframes: {
+        flicker: {
+          '0%, 100%': { opacity: '1', transform: 'scale(1)' },
+          '45%': { opacity: '0.82', transform: 'scale(0.96) rotate(-1.5deg)' },
+          '70%': { opacity: '0.95', transform: 'scale(1.03) rotate(1deg)' },
+        },
+        'spin-slow': { to: { transform: 'rotate(360deg)' } },
+        marquee: { to: { transform: 'translateX(-50%)' } },
+        scrollcue: { '0%': { transform: 'translateY(-100%)' }, '100%': { transform: 'translateY(200%)' } },
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },

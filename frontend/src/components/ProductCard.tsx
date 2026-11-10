@@ -7,6 +7,7 @@ import ProductCustomizationModal from './ProductCustomizationModal';
 import { apiFetch, uploadFetch } from '../utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { HighlightBadges, WishlistHeart } from './CardExtras';
 
 interface ProductCardProps {
   product: Product;
@@ -15,8 +16,6 @@ interface ProductCardProps {
 interface SocialProofData {
   text_template: string;
   count: number;
-  initial_count: number;
-  end_count: number;
   is_enabled: boolean;
   stats: {
     views: number;
@@ -57,13 +56,6 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   useEffect(() => {
     fetchSocialProof();
     fetchReviewStats();
-    
-    const interval = setInterval(() => {
-      fetchSocialProof();
-      fetchReviewStats();
-    }, 30000);
-
-    return () => clearInterval(interval);
   }, [product.id]);
 
   // Auto-slide images on hover - uses product image count to avoid forward reference
@@ -98,8 +90,6 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     try {
       const data = await apiFetch(`/api/reviews/product/${product.id}`).catch(() => []);
       
-      console.log(`Reviews for product ${product.id}:`, data); // Debug log
-      
       if (data && Array.isArray(data)) {
         const approvedReviews = data.filter((r: any) => r.is_approved);
         const totalReviews = approvedReviews.length;
@@ -111,8 +101,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           averageRating,
           totalReviews
         });
-        
-        console.log(`Product ${product.id} review stats:`, { totalReviews, averageRating }); // Debug log
+
       } else {
         setReviewStats({ averageRating: 0, totalReviews: 0 });
       }
@@ -206,12 +195,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           method: 'POST',
           body: JSON.stringify({ product_id: product.id })
         }).catch(() => {});
-        
-        setSocialProof(prev => {
-          if (!prev) return prev;
-          const newCount = Math.min(prev.count + 1, prev.end_count);
-          return { ...prev, count: newCount };
-        });
+
       } catch (error) {
         console.error('Error tracking purchase:', error);
       }
@@ -254,7 +238,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   // Glow effect variants
   const glowVariants = {
     hover: {
-      boxShadow: "0 0 20px rgba(255, 215, 0, 0.3), 0 0 40px rgba(255, 215, 0, 0.1)",
+      boxShadow: "0 0 20px rgb(var(--c-accent) / 0.3), 0 0 40px rgb(var(--c-accent) / 0.1)",
       transition: { duration: 0.3 }
     }
   };
@@ -350,12 +334,15 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               </motion.div>
             )}
             
+            <WishlistHeart kind="product" id={product.id} name={product.name} className="absolute right-3 top-3 z-30" />
+            <HighlightBadges tags={product.badges} className={`absolute left-3 z-20 ${product.discount_percentage && product.discount_percentage > 0 ? 'top-12' : 'top-3'}`} />
+
             {/* Customizable Badge */}
             {product.is_customizable && (
               <motion.div 
                 initial={{ x: 50, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                className="absolute top-3 right-3 z-20"
+                className="absolute top-14 right-3 z-20"
               >
                 <div className="relative">
                   <div className="absolute inset-0 bg-purple-600 rounded-full blur-md opacity-50" />
@@ -477,7 +464,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                         e.stopPropagation();
                         setSelectedColor(color.id);
                       }}
-                      className={`w-6 h-6 rounded-full border-2 transition-all ${
+                      aria-label={`Colour: ${color.color_name}`}
+                      className={`w-7 h-7 rounded-full border-2 transition-all ${
                         selectedColor === color.id 
                           ? 'border-premium-gold shadow-lg shadow-premium-gold/50 scale-110' 
                           : 'border-gray-300 hover:border-premium-gold'

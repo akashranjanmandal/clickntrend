@@ -101,13 +101,10 @@ export default function OrderConfirmation() {
   const fetchOrder = async () => {
     try {
       setLoading(true)
-      console.log('🔍 Fetching order:', orderId)
       
       const response = await apiFetch(`/api/orders/confirmation/${orderId}`, {
         method: 'GET',
       })
-
-      console.log('✅ Order fetched:', response)
       setOrder(response)
       
     } catch (error) {
@@ -221,7 +218,7 @@ export default function OrderConfirmation() {
       order.shipping_city,
       order.shipping_state,
       order.shipping_pincode
-    ].filter(Boolean)
+    ].filter((part, i) => part && (i === 0 || !String(order.shipping_address || '').includes(String(part))))
     
     const address = addressParts.join(', ') || 'Address not provided'
     const addressLines = doc.splitTextToSize(address, pageWidth / 2 - 30)
@@ -485,9 +482,12 @@ export default function OrderConfirmation() {
             <CheckCircle className="w-12 h-12 text-green-600" />
           </motion.div>
           
-          <h1 className="text-4xl md:text-5xl font-serif font-bold text-gray-900 mb-3">
-            Order Confirmed!
+          <h1 className="text-4xl md:text-5xl font-serif font-light text-gray-900 mb-3">
+            Order confirmed
           </h1>
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-theme-paper px-4 py-1.5 text-sm text-gray-700">
+            Order number <strong className="font-semibold tracking-wide text-theme-ink">{getDisplayOrderId()}</strong>
+          </p>
           <p className="text-lg md:text-xl text-gray-600">
             Thank you for choosing GFTD, {order.customer_name?.split(' ')[0] || 'there'}!
           </p>
@@ -597,7 +597,7 @@ export default function OrderConfirmation() {
             className="bg-white rounded-xl shadow-lg p-6"
           >
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Truck className="w-5 h-5 text-blue-600" />
+              <Truck className="w-5 h-5 text-theme-ink" />
               Shipping Details
             </h2>
             
@@ -607,12 +607,9 @@ export default function OrderConfirmation() {
                 <div>
                   <p className="font-medium">{order.customer_name}</p>
                   <p className="text-gray-600 text-sm mt-1">
-                    {[
-                      order.shipping_address,
-                      order.shipping_city,
-                      order.shipping_state,
-                      order.shipping_pincode
-                    ].filter(Boolean).join(', ')}
+                    {[order.shipping_address, order.shipping_city, order.shipping_state, order.shipping_pincode]
+                      .filter((part, i) => part && (i === 0 || !String(order.shipping_address || '').includes(String(part))))
+                      .join(', ')}
                   </p>
                 </div>
               </div>
@@ -646,7 +643,7 @@ export default function OrderConfirmation() {
             className="bg-white rounded-xl shadow-lg p-6 md:col-span-2"
           >
             <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <Clock className="w-5 h-5 text-purple-600" />
+              <Clock className="w-5 h-5 text-theme-ink" />
               Order Status
             </h2>
             
@@ -680,8 +677,8 @@ export default function OrderConfirmation() {
             </div>
 
             {order.tracking_number && (
-              <div className="mt-4 p-3 bg-blue-50 rounded-lg">
-                <p className="text-sm text-blue-800">Tracking Number: {order.tracking_number}</p>
+              <div className="mt-4 p-3 bg-theme-ink/5 rounded-lg">
+                <p className="text-sm text-theme-ink">Tracking Number: {order.tracking_number}</p>
               </div>
             )}
           </motion.div>

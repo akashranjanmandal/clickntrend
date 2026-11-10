@@ -2,10 +2,14 @@ import express from 'express';
 import { pool } from '../utils/db';
 import { requireAuth } from '../middleware/auth';
 import { getPaymentSettings } from '../utils/paymentSettings';
+import { getThemeSettings, getCurrentTheme, normaliseThemeSettings } from '../utils/themeSettings';
 
 const router = express.Router();
 
 console.log('✅ settings routes loaded');
+
+// Settings the shop pages may read. Anything else in site_settings (e.g. pending payments) stays private.
+const PUBLIC_KEYS = new Set(['payment', 'stats']);
 
 router.get('/', async (req, res) => {
   try {
@@ -13,6 +17,8 @@ router.get('/', async (req, res) => {
     if (!key) return res.status(400).json({ error: 'key is required' });
 
     if (key === 'payment') return res.json({ value: await getPaymentSettings() });
+    if (key === 'theme') return res.json({ value: await getCurrentTheme() });
+    if (typeof key !== 'string' || !PUBLIC_KEYS.has(key)) return res.status(404).json({ value: null });
 
     const result = await pool.query(
       'SELECT value FROM site_settings WHERE key = $1',
@@ -48,6 +54,29 @@ router.put('/admin/payment', requireAuth, async (req, res) => {
       [JSON.stringify(value)]
     );
     res.json({ success: true, value });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: festival theme — manual choice, date schedule and effect switches
+router.get('/admin/theme', requireAuth, async (_req, res) => {
+  try {
+    res.json({ value: await getThemeSettings(), current: await getCurrentTheme() });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/admin/theme', requireAuth, async (req, res) => {
+  try {
+    const value = normaliseThemeSettings(req.body);
+    await pool.query(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES ('theme', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [JSON.stringify(value)]
+    );
+    res.json({ success: true, value, current: await getCurrentTheme() });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

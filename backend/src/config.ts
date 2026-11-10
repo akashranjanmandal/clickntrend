@@ -22,6 +22,14 @@
   cashfreeSecretKey: process.env.CASHFREE_SECRET_KEY || '',
   cashfreeEnv: (process.env.CASHFREE_ENV === 'production' ? 'production' : 'sandbox') as 'production' | 'sandbox',
   clientUrl: (process.env.CLIENT_URL || 'https://gftd.in').replace(/\/+$/, ''),
+
+  // Signs admin and customer login tokens. Required in production (any long random string).
+  jwtSecret: process.env.JWT_SECRET || '',
+  // Admin password: ADMIN_PASSWORD_HASH (bcrypt, preferred) or ADMIN_PASSWORD. Required in production.
+  adminPasswordHash: process.env.ADMIN_PASSWORD_HASH || '',
+  adminPassword: process.env.ADMIN_PASSWORD || '',
+  // Google sign-in for customers (OAuth Client ID from Google Cloud Console)
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
 };
 
 export default config;

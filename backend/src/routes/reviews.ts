@@ -8,6 +8,23 @@ const router = express.Router();
 // ========== PUBLIC ROUTES ==========
 
 // Get approved reviews for a product
+// Newest approved 4–5★ reviews for the home page (first name + initial only)
+router.get('/featured', async (_req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT r.id, r.user_name, r.rating, r.comment, r.created_at, p.id AS product_id, p.name AS product_name, p.image_url
+       FROM reviews r JOIN products p ON p.id = r.product_id
+       WHERE r.is_approved = true AND r.rating >= 4 AND p.is_active = true
+       ORDER BY r.created_at DESC LIMIT 12`);
+    res.json(rows.map((r: any) => {
+      const [first, last] = String(r.user_name || '').trim().split(/\s+/);
+      return { ...r, user_name: `${first || 'Customer'}${last ? ` ${last.charAt(0)}.` : ''}` };
+    }));
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/product/:productId', async (req, res) => {
   try {
     const { productId } = req.params;

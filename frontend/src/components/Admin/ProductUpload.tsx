@@ -45,7 +45,7 @@ const ProductUpload: React.FC<ProductUploadProps> = ({ onClose, onSuccess }) => 
     max_customization_images: '10',
     max_customization_lines: '0',
     social_proof_enabled: true,
-    social_proof_text: '🔺{count} People are Purchasing Right Now',
+    social_proof_text: '{count} people bought this in the last 7 days',
     social_proof_initial_count: '5',
     social_proof_end_count: '15',
     is_active: true,
@@ -970,11 +970,11 @@ const ProductUpload: React.FC<ProductUploadProps> = ({ onClose, onSuccess }) => 
               </div>
             )}
 
-            {/* Marketing & Social Proof */}
+            {/* Purchase count */}
             <div className="border-t pt-4">
               <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                 <Users className="h-5 w-5 text-premium-gold" />
-                Marketing & Social Proof
+                Purchase count
               </h3>
               
               <div className="flex items-center gap-3 mb-4">
@@ -990,45 +990,7 @@ const ProductUpload: React.FC<ProductUploadProps> = ({ onClose, onSuccess }) => 
                 </label>
               </div>
 
-              {formData.social_proof_enabled && (
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="md:col-span-3">
-                    <label className="block text-sm font-medium mb-2">Social Proof Text</label>
-                    <input
-                      type="text"
-                      value={formData.social_proof_text}
-                      onChange={(e) => setFormData({...formData, social_proof_text: e.target.value})}
-                      className="w-full px-4 py-3 border rounded-lg"
-                      placeholder="🔺{count} People are viewing this right now"
-                    />
-                    <p className="text-xs text-gray-500 mt-1">
-                      Use {'{count}'} as placeholder for the dynamic number
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Initial Count</label>
-                    <input
-                      type="number"
-                      value={formData.social_proof_initial_count}
-                      onChange={(e) => setFormData({...formData, social_proof_initial_count: e.target.value})}
-                      min="1"
-                      className="w-full px-4 py-3 border rounded-lg"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-2">End Count</label>
-                    <input
-                      type="number"
-                      value={formData.social_proof_end_count}
-                      onChange={(e) => setFormData({...formData, social_proof_end_count: e.target.value})}
-                      min="1"
-                      className="w-full px-4 py-3 border rounded-lg"
-                    />
-                  </div>
-                </div>
-              )}
+              <p className="text-xs text-gray-500">Shows “X people bought this in the last 7 days” on the product page — counted from real orders, and only after someone has bought it (never shows 0).</p>
             </div>
 
             {/* Customization Options */}

@@ -7,48 +7,31 @@ const router = express.Router();
 
 // ========== PUBLIC ROUTES ==========
 
-// Get social proof for a product
+// Social proof for a product: REAL purchases in the last 7 days only.
+// (It used to show "{count} people are viewing this right now" with an admin-set minimum —
+//  invented numbers are a banned "false urgency" dark pattern under India's CCPA guidelines.)
+const MIN_REAL_BUYERS = 1;
 router.get('/:productId', async (req, res) => {
   try {
     const { productId } = req.params;
+    if (!isUuid(productId)) return res.status(400).json({ error: 'Invalid product' });
+    const off = { text_template: '', count: 0, is_enabled: false };
 
-    const productResult = await pool.query(
-      `SELECT social_proof_enabled, social_proof_text,
-              social_proof_initial_count, social_proof_end_count
-       FROM products WHERE id = $1`,
-      [productId]
-    );
-    const product = productResult.rows[0];
+    const productResult = await pool.query('SELECT social_proof_enabled FROM products WHERE id = $1', [productId]);
+    if (!productResult.rows[0]?.social_proof_enabled) return res.json(off);
 
-    if (!product?.social_proof_enabled) {
-      return res.json({ text_template: '', count: 0, initial_count: 0, end_count: 0, is_enabled: false, stats: { views: 0, purchases: 0 } });
-    }
+    const { rows } = await pool.query(
+      `SELECT COUNT(DISTINCT o.id)::int AS buyers
+       FROM orders o, jsonb_array_elements(o.items) AS item
+       WHERE o.created_at > NOW() - INTERVAL '7 days'
+         AND COALESCE(o.status, '') NOT IN ('cancelled', 'refunded')
+         AND (item->>'product_id' = $1 OR item->>'id' = $1
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(item->'combo_products', '[]'::jsonb)) cp WHERE cp->>'id' = $1))`,
+      [productId]);
+    const buyers = rows[0]?.buyers || 0;
+    if (buyers < MIN_REAL_BUYERS) return res.json(off);
 
-    const statsResult = await pool.query(
-      'SELECT * FROM social_proof_stats WHERE product_id = $1',
-      [productId]
-    );
-    const stats = statsResult.rows[0];
-
-    const initialCount = product.social_proof_initial_count || 5;
-    const endCount = product.social_proof_end_count || 15;
-    let dynamicCount = initialCount;
-
-    if (stats) {
-      const viewsContribution = Math.floor((stats.view_count || 0) / 5);
-      const purchasesContribution = (stats.purchase_count || 0) * 2;
-      dynamicCount = Math.min(initialCount + viewsContribution + purchasesContribution, endCount);
-    }
-    dynamicCount = Math.max(dynamicCount, initialCount);
-
-    res.json({
-      text_template: product.social_proof_text || '🔺 {count} people are viewing this right now',
-      count: dynamicCount,
-      initial_count: initialCount,
-      end_count: endCount,
-      is_enabled: true,
-      stats: { views: stats?.view_count || 0, purchases: stats?.purchase_count || 0 },
-    });
+    res.json({ text_template: buyers === 1 ? '{count} person bought this in the last 7 days' : '{count} people bought this in the last 7 days', count: buyers, is_enabled: true });
   } catch (error: any) {
     console.error('Error fetching social proof:', error);
     res.status(500).json({ error: error.message });

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Lock, Eye, EyeOff } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import AdminPanel from '../components/Admin/AdminPanel';
 import { useSeo } from '../utils/seo';
+import { publicFetch, buildUrl } from '../utils/api';
 
 const AdminLogin: React.FC = () => {
   useSeo({ title: 'Admin', noindex: true });
@@ -9,21 +10,40 @@ const AdminLogin: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
 
-  const handleLogin = (e: React.FormEvent) => {
+  // A stored token is only trusted after the server confirms it (it expires after 12 hours)
+  useEffect(() => {
+    const token = localStorage.getItem('admin_token');
+    if (!token) { setChecking(false); return; }
+    fetch(buildUrl('/api/admin-auth/me'), { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => { if (r.ok) setIsAuthenticated(true); else localStorage.removeItem('admin_token'); })
+      .catch(() => {})
+      .finally(() => setChecking(false));
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Simple password check - in production, use proper authentication
-    if (password === 'admin123') {
+    if (!password || busy) return;
+    setBusy(true);
+    try {
+      const r: any = await publicFetch('/api/admin-auth/login', { method: 'POST', body: JSON.stringify({ password }) });
+      localStorage.setItem('admin_token', r.token);
+      setPassword('');
       setIsAuthenticated(true);
-      localStorage.setItem('admin_token', 'admin-secret-token');
-    } else {
-      setError('Invalid password');
+    } catch (err: any) {
+      setError(err?.message || 'Could not sign in');
+    } finally {
+      setBusy(false);
     }
   };
 
   if (isAuthenticated) {
     return <AdminPanel />;
+  }
+  if (checking) {
+    return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-premium-gold" /></div>;
   }
 
   return (
@@ -78,8 +98,10 @@ const AdminLogin: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full py-3 bg-premium-gold text-white rounded-lg hover:bg-premium-burgundy transition-colors font-medium"
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 py-3 bg-premium-gold text-white rounded-lg hover:bg-premium-burgundy transition-colors font-medium disabled:opacity-60"
             >
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               Login to Dashboard
             </button>
           </form>

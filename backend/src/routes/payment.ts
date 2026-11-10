@@ -13,6 +13,7 @@ import {
 } from '../utils/cashfree';
 import { priceOrder, assertTotalsMatch, withServerPrices, PricingError } from '../utils/pricing';
 import { ORDER_NUMBER_LOCK } from '../utils/orderNumber';
+import { currentCustomer, requireOrderingCustomer } from '../middleware/customer';
 
 const router = express.Router();
 
@@ -75,6 +76,8 @@ const amountOf = (order_data: any) => Math.round((Number(order_data?.total_amoun
  * Saves a paid online order exactly once per gateway order id. A transaction-level advisory
  * lock serialises the checkout callback and the return-page callback for the same payment.
  */
+const isUuidLike = (v: any) => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+
 async function savePaidOrder(order_data: any, gateway: { orderId: string; paymentId: string | null }) {
   const client = await pool.connect();
   try {
@@ -97,8 +100,8 @@ async function savePaidOrder(order_data: any, gateway: { orderId: string; paymen
           items, subtotal, shipping_charge, coupon_code, coupon_discount, total_amount,
           customer_name, customer_email, customer_phone, customer_alt_phone, special_requests,
           shipping_address, shipping_city, shipping_state, shipping_pincode,
-          shipping_country, payment_method, status, payment_status, paid_at, created_at, updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+          shipping_country, payment_method, status, payment_status, paid_at, created_at, updated_at, customer_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
        RETURNING *`,
       [
         custom_order_id,
@@ -127,6 +130,7 @@ async function savePaidOrder(order_data: any, gateway: { orderId: string; paymen
         now,
         now,
         now,
+        isUuidLike(order_data.customer_id) ? order_data.customer_id : null,
       ]
     );
     const order = result.rows[0];
@@ -179,16 +183,18 @@ const orderSummary = (order: any) => ({
 // ── Cashfree ─────────────────────────────────────────────────────────────────
 
 // Step 1: create a Cashfree order; the browser opens Cashfree checkout with payment_session_id
-router.post('/cashfree/create-order', async (req, res) => {
+router.post('/cashfree/create-order', requireOrderingCustomer, async (req, res) => {
   try {
     const { order_data } = req.body;
+    const customer = (await currentCustomer(req))!;
     const problem = customerProblem(order_data);
     if (problem) return res.status(400).json({ success: false, error: problem });
 
     // The amount comes from the database, never the browser; the cart must show the same total
     const priced = await priceOrder(order_data, 'online');
     assertTotalsMatch(order_data, priced);
-    const pricedOrder = withServerPrices(order_data, priced);
+    // Linked to the signed-in account (saved with the pending payment, so the webhook path keeps it too)
+    const pricedOrder = { ...withServerPrices(order_data, priced), customer_id: customer.id };
     const amount = priced.total_amount;
     if (amount < 1) return res.status(400).json({ success: false, error: 'Invalid order amount' });
 

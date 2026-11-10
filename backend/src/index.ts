@@ -26,6 +26,9 @@ import uploadRoutes from './routes/upload';
 import popupRoutes from './routes/popups';
 import socialProofRoutes from './routes/social-proof';
 import genderRoutes from './routes/genders';
+import merchRoutes from './routes/merch';
+import accountRoutes from './routes/account';
+import adminAuthRoutes from './routes/adminAuth';
 // ===== ADMIN ROUTES =====
 import adminRoutes from './routes/admin';
 import adminHeroRoutes from './routes/adminHero';
@@ -39,7 +42,12 @@ app.disable('x-powered-by');
 // Behind nginx: trust the first proxy so req.ip is the visitor's real IP (needed for rate limits)
 app.set('trust proxy', 1);
 // Security headers. CSP is off because the server-rendered pages load the Meta Pixel inline script.
-app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
+// COOP allows popups so "Continue with Google" can talk back to the page.
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+}));
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
@@ -76,6 +84,10 @@ app.use('/api', sitemapRoutes); // /api/sitemap.xml
 app.use('/api/og', ogRoutes); // link previews for social crawlers (/product/:id, /combo/:id)
 app.use('/api/products', productRoutes);
 console.log('✅ /api/products');
+
+app.use('/api/merch', merchRoutes); // home sections, occasions, real purchase counts
+app.use('/api/account', accountRoutes); // customer Google sign-in, addresses, wishlist, orders
+app.use('/api/admin-auth', adminAuthRoutes); // admin password → signed token
 
 app.use('/api/genders', genderRoutes);
 // Alias so admin components calling /api/admin/genders also work

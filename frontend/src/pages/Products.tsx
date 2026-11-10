@@ -1,407 +1,280 @@
-import React, { useState, useEffect } from 'react';
-import { Filter, X, SlidersHorizontal, Search, Share2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { SlidersHorizontal, X, Search, Check, ChevronDown } from 'lucide-react';
+import { Product, Category, Gender, Combo } from '../types';
 import ProductCard from '../components/ProductCard';
-import { Product, Gender, Category } from '../types';
-import { apiFetch } from '../utils/api';
-import { getImageUrl, matchesGender } from '../utils/helpers';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import ComboCard from '../components/ComboCard';
+import { publicFetch } from '../utils/api';
+import { matchesGender } from '../utils/helpers';
 import { setSeo } from '../utils/seo';
+import { useShopConfig } from '../context/ShopConfigContext';
+import { iconFor } from '../content/icons';
 
-/* ─── Dynamic OG / Twitter meta helper ─── */
+type Sort = 'popular' | 'newest' | 'price-low' | 'price-high';
+type Kind = 'all' | 'products' | 'combos';
+
+/** Every filter lives in the address bar, so menu links and shared links open pre-filtered */
+const PARAMS = ['occasion', 'for', 'category', 'tag', 'price', 'gender', 'type', 'sort', 'search'] as const;
+
+const comboPrice = (c: Combo) =>
+  c.discount_price != null ? Number(c.discount_price)
+    : (c.combo_products || []).reduce((s: number, cp: any) => s + (Number(cp.product?.price) || 0) * (cp.quantity || 1), 0);
+
 const Products: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const initialCategory = searchParams.get('category');
-  const searchQuery = searchParams.get('search') || '';
-  const initialProductId = searchParams.get('id');
-
+  const { occasions, recipients, highlights, price_bands } = useShopConfig();
   const [products, setProducts] = useState<Product[]>([]);
+  const [combos, setCombos] = useState<Combo[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [genders, setGenders] = useState<Gender[]>([]);
-  const [filteredProducts, setFilteredProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [priceRange, setPriceRange] = useState([0, 50000]);
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(
-    initialCategory ? [initialCategory] : []
-  );
-  const [selectedGender, setSelectedGender] = useState<string>('all');
-  const [showFilters, setShowFilters] = useState(false);
-  const [sortBy, setSortBy] = useState<'popular' | 'price-low' | 'price-high' | 'newest'>('popular');
+  const [sheetOpen, setSheetOpen] = useState(false);
 
-  useEffect(() => { fetchData(); }, []);
+  const f = {
+    occasion: params.get('occasion') || '',
+    for: params.get('for') || '',
+    category: params.get('category') || '',
+    tag: params.get('tag') || '',
+    price: params.get('price') || '',
+    gender: params.get('gender') || '',
+    type: (params.get('type') || 'all') as Kind,
+    sort: (params.get('sort') || 'popular') as Sort,
+    search: params.get('search') || '',
+  };
+  const set = (key: typeof PARAMS[number], value: string) => {
+    const next = new URLSearchParams(params);
+    if (!value || (key === 'type' && value === 'all') || (key === 'sort' && value === 'popular')) next.delete(key); else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+  const toggle = (key: typeof PARAMS[number], value: string) => set(key, f[key as keyof typeof f] === value ? '' : value);
+  const clearAll = () => setParams(new URLSearchParams(), { replace: true });
+
+  // Old links: /products?id=… → the product page
+  useEffect(() => {
+    const id = params.get('id');
+    if (id) navigate(`/product/${id}`, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    filterAndSortProducts();
-  }, [products, priceRange, selectedCategories, selectedGender, sortBy, searchQuery]);
+    Promise.all([
+      publicFetch('/api/products').catch(() => []),
+      publicFetch('/api/combos').catch(() => []),
+      publicFetch('/api/categories').catch(() => []),
+      publicFetch('/api/genders').catch(() => []),
+    ]).then(([p, c, cat, g]: any[]) => {
+      setProducts(Array.isArray(p) ? p : []);
+      setCombos(Array.isArray(c) ? c : c?.data || []);
+      setCategories(Array.isArray(cat) ? cat : []);
+      setGenders(Array.isArray(g) ? g.filter((x: any) => x.is_active !== false) : []);
+    }).finally(() => setLoading(false));
+  }, []);
 
-  /* Update meta tags whenever category selection changes */
+  const band = price_bands[Number(f.price)] || null;
+  const occasion = occasions.find(o => o.slug === f.occasion);
+  const recipient = recipients.find(r => r.slug === f.for);
+  const tag = highlights.find(h => h.slug === f.tag);
+
+  // Page title follows the main filter
+  const heading = occasion ? `${occasion.name} gifts` : recipient ? `Gifts ${recipient.name.toLowerCase()}` : tag ? (tag.title || tag.label)
+    : f.category ? f.category : f.search ? `Results for “${f.search}”` : 'All gifts';
   useEffect(() => {
-    if (selectedCategories.length === 1) {
-      const catName = selectedCategories[0];
-      const catObj = categories.find(c => c.name === catName);
-      const imageUrl = catObj?.image_url
-        ? getImageUrl(catObj.image_url)
-        : `${window.location.origin}/logo.png`;
-      const desc = catObj?.description
-        || `Shop our ${catName} collection — premium gifts for every occasion.`;
-      setSeo({ title: `${catName} — Personalised Gifts`, description: desc, image: imageUrl, path: '/products' });
-    } else if (selectedCategories.length === 0 && !searchQuery) {
-      setSeo({
-        title: 'Shop All Gifts',
-        description: 'Browse personalised gifts for him, her and everyone — custom photo gifts, keepsakes and more, delivered across India.',
-        path: '/products',
-      });
-    } else if (searchQuery) {
-      setSeo({ title: `Search: ${searchQuery}`, path: '/products', noindex: true });
-    }
-  }, [selectedCategories, categories, searchQuery]);
+    setSeo({
+      title: heading,
+      description: occasion?.description || `Shop ${heading.toLowerCase()} — personalised gifts made in Kolkata and delivered across India.`,
+      path: '/products', noindex: !!f.search,
+    });
+  }, [heading]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fetchData = async () => {
-    try {
-      const [productsData, gendersData, categoriesData] = await Promise.all([
-        apiFetch('/api/products').catch(() => []),
-        apiFetch('/api/genders').catch(() => []),
-        apiFetch('/api/categories').catch(() => []),
-      ]);
-      setProducts(productsData || []);
-      setFilteredProducts(productsData || []);
-      setGenders(gendersData || []);
-      setCategories(categoriesData || []);
-      if (initialProductId) {
-        navigate(`/product/${initialProductId}`, { replace: true });
-        return;
-      }
-      const maxPrice = productsData?.length > 0
-        ? Math.max(...(productsData as Product[]).map((p) => p.price), 50000)
-        : 50000;
-      setPriceRange([0, maxPrice]);
-    } catch (error) {
-      console.error('Error fetching products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const results = useMemo(() => {
+    const q = f.search.trim().toLowerCase();
+    const inBand = (price: number) => !band || ((band.min == null || price >= band.min) && (band.max == null || price <= band.max));
+    const common = (x: { occasions?: string[]; recipients?: string[]; badges?: string[] }) =>
+      (!f.occasion || x.occasions?.includes(f.occasion)) && (!f.for || x.recipients?.includes(f.for)) && (!f.tag || x.badges?.includes(f.tag));
 
-  const getProductCategoryNames = (product: Product): string[] => {
-    if (product.categories && product.categories.length > 0) {
-      return product.categories.map((c: any) => c.name);
-    }
-    return product.category ? [product.category] : [];
-  };
+    const ps = f.type === 'combos' ? [] : products.filter(p =>
+      common(p) && inBand(p.price) &&
+      (!f.category || (p.categories || []).some((c: any) => c?.name === f.category) || p.category === f.category) &&
+      (!f.gender || matchesGender(p.gender, f.gender)) &&
+      (!q || [p.name, p.description, p.gender, ...(p.categories || []).map((c: any) => c?.name)].some(v => (v || '').toLowerCase().includes(q))));
+    // Combos have no product type or gender, so those two filters show products only
+    const cs = f.type === 'products' || f.category || f.gender ? [] : combos.filter(c =>
+      common(c) && inBand(comboPrice(c)) && (!q || [c.name, c.description].some(v => (v || '').toLowerCase().includes(q))));
 
-  const filterAndSortProducts = () => {
-    let filtered = [...products];
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      filtered = filtered.filter(product =>
-        product.name.toLowerCase().includes(q) ||
-        getProductCategoryNames(product).some(c => c.toLowerCase().includes(q)) ||
-        (product.description || '').toLowerCase().includes(q) ||
-        (product.gender || '').toLowerCase().includes(q)
-      );
-    }
-    filtered = filtered.filter(
-      product => product.price >= priceRange[0] && product.price <= priceRange[1]
-    );
-    if (selectedCategories.length > 0) {
-      filtered = filtered.filter(product =>
-        getProductCategoryNames(product).some(c => selectedCategories.includes(c))
-      );
-    }
-    if (selectedGender !== 'all') {
-      filtered = filtered.filter(product => matchesGender(product.gender, selectedGender));
-    }
-    switch (sortBy) {
-      case 'price-low': filtered.sort((a, b) => a.price - b.price); break;
-      case 'price-high': filtered.sort((a, b) => b.price - a.price); break;
-      case 'newest':
-        filtered.sort((a, b) =>
-          new Date(b.created_at || '').getTime() - new Date(a.created_at || '').getTime()
-        );
-        break;
-      default: break;
-    }
-    setFilteredProducts(filtered);
-  };
+    const rows = [
+      ...ps.map(p => ({ kind: 'product' as const, id: p.id, price: p.price, created: p.created_at, rank: (p as any).highlight_rank ?? 100, node: <ProductCard product={p} /> })),
+      ...cs.map(c => ({ kind: 'combo' as const, id: c.id, price: comboPrice(c), created: c.created_at, rank: (c as any).highlight_rank ?? 100, node: <ComboCard combo={c} /> })),
+    ];
+    const byDate = (a: any, b: any) => +new Date(b.created || 0) - +new Date(a.created || 0);
+    rows.sort(f.sort === 'price-low' ? (a, b) => a.price - b.price : f.sort === 'price-high' ? (a, b) => b.price - a.price
+      : f.sort === 'newest' ? byDate : (a, b) => a.rank - b.rank || byDate(a, b));
+    return rows;
+  }, [products, combos, f.occasion, f.for, f.tag, f.category, f.gender, f.type, f.sort, f.search, band]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggleCategory = (categoryName: string) => {
-    setSelectedCategories(prev =>
-      prev.includes(categoryName)
-        ? prev.filter(c => c !== categoryName)
-        : [...prev, categoryName]
-    );
-  };
+  const active: { key: typeof PARAMS[number]; label: string }[] = [
+    occasion && { key: 'occasion' as const, label: occasion.name },
+    recipient && { key: 'for' as const, label: recipient.name },
+    f.category && { key: 'category' as const, label: f.category },
+    tag && { key: 'tag' as const, label: tag.title || tag.label },
+    band && { key: 'price' as const, label: band.label },
+    f.gender && { key: 'gender' as const, label: genders.find(g => g.name === f.gender)?.display_name || f.gender },
+    f.type !== 'all' && { key: 'type' as const, label: f.type === 'combos' ? 'Combos only' : 'Products only' },
+    f.search && { key: 'search' as const, label: `“${f.search}”` },
+  ].filter(Boolean) as any;
 
-  const clearFilters = () => {
-    setSelectedCategories([]);
-    setSelectedGender('all');
-    setPriceRange([0, Math.max(...products.map(p => p.price), 50000)]);
-  };
-
-  const handleShareCategory = async () => {
-    const url = window.location.href;
-    const title = selectedCategories.length === 1
-      ? `${selectedCategories[0]} — GFTD`
-      : 'Our Collection — GFTD';
-    try {
-      if (navigator.share) {
-        await navigator.share({ title, url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        toast.success('Link copied!');
-      }
-    } catch { /* user cancelled */ }
-  };
-
-  const activeCategories = categories.filter(cat =>
-    products.some(p => getProductCategoryNames(p).includes(cat.name))
-  );
-
-  const getCategoryCount = (catName: string) =>
-    products.filter(p => getProductCategoryNames(p).includes(catName)).length;
-
-  const FilterContent = () => (
-    <div className="space-y-5">
-      <div>
-        <h4 className="font-medium text-sm mb-2">Price Range</h4>
-        <input
-          type="range" min="0"
-          max={Math.max(...products.map(p => p.price), 50000)}
-          step="100" value={priceRange[1]}
-          onChange={(e) => setPriceRange([priceRange[0], parseInt(e.target.value)])}
-          className="w-full accent-premium-gold"
-        />
-        <div className="flex justify-between text-xs mt-1">
-          <span>₹{priceRange[0].toLocaleString()}</span>
-          <span>₹{priceRange[1].toLocaleString()}</span>
-        </div>
-      </div>
-
-      {activeCategories.length > 0 && (
-        <div>
-          <h4 className="font-medium text-sm mb-2">Categories</h4>
-          <div className="space-y-1.5">
-            {activeCategories.map(cat => (
-              <label key={cat.id} className="flex items-center justify-between cursor-pointer text-sm">
-                <div className="flex items-center space-x-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedCategories.includes(cat.name)}
-                    onChange={() => toggleCategory(cat.name)}
-                    className="rounded border-premium-gold text-premium-gold focus:ring-premium-gold h-4 w-4"
-                  />
-                  <span className="flex items-center gap-1.5">
-                    {cat.icon_type === 'image' && cat.image_url
-                      ? <img src={cat.image_url} className="w-4 h-4 object-contain rounded" alt="" />
-                      : cat.icon_type === 'emoji' && cat.icon
-                        ? <span className="text-sm leading-none">{cat.icon}</span>
-                        : null
-                    }
-                    {cat.name}
-                  </span>
-                </div>
-                <span className="text-xs text-gray-500">{getCategoryCount(cat.name)}</span>
-              </label>
-            ))}
-          </div>
-        </div>
+  const filterPanel = (
+    <div className="space-y-7">
+      <FilterGroup title="Occasion">
+        {occasions.map(o => {
+          const Icon = iconFor(o.icon);
+          return <Option key={o.id} on={f.occasion === o.slug} onClick={() => toggle('occasion', o.slug)} icon={<Icon className="h-4 w-4" strokeWidth={1.5} />}>{o.name}</Option>;
+        })}
+      </FilterGroup>
+      <FilterGroup title="Recipient">
+        {recipients.map(r => {
+          const Icon = iconFor(r.icon);
+          return <Option key={r.id} on={f.for === r.slug} onClick={() => toggle('for', r.slug)} icon={<Icon className="h-4 w-4" strokeWidth={1.5} />}>{r.name}</Option>;
+        })}
+      </FilterGroup>
+      <FilterGroup title="Product type">
+        {categories.map(c => <Option key={c.id} on={f.category === c.name} onClick={() => toggle('category', c.name)}>{c.name}</Option>)}
+      </FilterGroup>
+      {price_bands.length > 0 && (
+        <FilterGroup title="Price">
+          {price_bands.map((b, i) => <Option key={b.label} on={f.price === String(i)} onClick={() => toggle('price', String(i))}>{b.label}</Option>)}
+        </FilterGroup>
       )}
-
-      <div>
-        <h4 className="font-medium text-sm mb-2">For</h4>
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            onClick={() => setSelectedGender('all')}
-            className={`px-3 py-1.5 rounded-full text-xs capitalize transition-colors ${
-              selectedGender === 'all' ? 'bg-premium-gold text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >All</button>
-          {genders.map((gender) => (
-            <button
-              key={gender.name}
-              onClick={() => setSelectedGender(gender.name)}
-              className={`px-3 py-1.5 rounded-full text-xs capitalize transition-colors flex items-center gap-1 ${
-                selectedGender === gender.name ? 'bg-premium-gold text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              {(gender as any).icon && <span>{(gender as any).icon}</span>}
-              <span>{gender.display_name}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <button
-        onClick={clearFilters}
-        className="w-full px-4 py-2 text-sm border border-premium-gold text-premium-gold rounded-lg hover:bg-premium-gold hover:text-white transition-colors font-medium"
-      >Clear All Filters</button>
+      {highlights.length > 0 && (
+        <FilterGroup title="Collections">
+          {highlights.map(h => <Option key={h.id} on={f.tag === h.slug} onClick={() => toggle('tag', h.slug)}>{h.title || h.label}</Option>)}
+        </FilterGroup>
+      )}
+      {genders.length > 0 && (
+        <FilterGroup title="Style">
+          {genders.map(g => <Option key={g.id} on={f.gender === g.name} onClick={() => toggle('gender', g.name)}>{g.display_name}</Option>)}
+        </FilterGroup>
+      )}
+      <FilterGroup title="Show">
+        {([['all', 'Everything'], ['products', 'Products'], ['combos', 'Combos']] as const).map(([k, l]) =>
+          <Option key={k} on={f.type === k} onClick={() => set('type', k)}>{l}</Option>)}
+      </FilterGroup>
     </div>
   );
 
   return (
-    <>
-      <div className="min-h-screen bg-gray-50">
-        <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
+    <div className="min-h-screen bg-white pb-24">
+      <div className="border-b border-gray-100 bg-theme-paper">
+        <div className="container mx-auto px-5 py-10 md:py-14">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-theme-accent-dark">Shop</p>
+          <h1 className="mt-2 font-serif text-4xl font-light text-theme-ink md:text-5xl">{heading}</h1>
+          {occasion?.description && <p className="mt-3 max-w-2xl text-gray-600">{occasion.description}</p>}
+        </div>
+      </div>
 
-          <div className="flex items-center justify-between mb-3 sm:mb-4 md:mb-6">
-            <div>
-              <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-serif font-bold">
-                {selectedCategories.length === 1
-                  ? <><span className="text-premium-gold">{selectedCategories[0]}</span></>
-                  : <>Our <span className="text-premium-gold">Collection</span></>
-                }
-              </h1>
-              <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-0.5 sm:mt-1">
-                {selectedCategories.length === 1
-                  ? `${getCategoryCount(selectedCategories[0])} products in this category`
-                  : 'Discover the perfect gift'
-                }
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {/* Share current category / collection */}
-              <button
-                onClick={handleShareCategory}
-                className="p-2 rounded-full hover:bg-gray-100 transition-colors"
-                title="Share this collection"
-              >
-                <Share2 className="h-4 w-4 text-gray-500" />
-              </button>
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className="md:hidden flex items-center gap-1.5 px-3 py-2 bg-premium-gold text-white rounded-lg text-sm"
-              >
-                <Filter className="h-4 w-4" />
-                <span>Filters</span>
-              </button>
-            </div>
-          </div>
-
-          {(selectedCategories.length > 0 || selectedGender !== 'all' || searchQuery) && (
-            <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-3 sm:mb-4">
-              {searchQuery && (
-                <span className="px-2 sm:px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs flex items-center gap-1">
-                  <Search className="h-3 w-3" />&ldquo;{searchQuery}&rdquo;
-                </span>
-              )}
-              {selectedCategories.map(cat => (
-                <span key={cat} className="px-2 sm:px-3 py-1 bg-premium-gold/10 text-premium-gold rounded-full text-xs flex items-center gap-1">
-                  {cat}
-                  <button onClick={() => toggleCategory(cat)} className="hover:bg-premium-gold/20 rounded-full p-0.5">
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              ))}
-              {selectedGender !== 'all' && (
-                <span className="px-2 sm:px-3 py-1 bg-premium-gold/10 text-premium-gold rounded-full text-xs flex items-center gap-1 capitalize">
-                  {selectedGender}
-                  <button onClick={() => setSelectedGender('all')} className="hover:bg-premium-gold/20 rounded-full p-0.5">
-                    <X className="h-3 w-3" />
-                  </button>
-                </span>
-              )}
-            </div>
-          )}
-
-          <div className="flex justify-end mb-3 sm:mb-4">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="px-3 py-2 text-sm border rounded-lg focus:outline-none focus:border-premium-gold bg-white"
-            >
-              <option value="popular">Popular</option>
+      <div className="container mx-auto px-5 py-8">
+        {/* Toolbar */}
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <button onClick={() => setSheetOpen(true)} className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-4 py-2.5 text-sm font-medium lg:hidden">
+            <SlidersHorizontal className="h-4 w-4" />Filters{active.length > 0 && <span className="rounded-full bg-theme-ink px-2 text-xs text-white">{active.length}</span>}
+          </button>
+          <form className="relative min-w-[180px] flex-1 md:max-w-xs" onSubmit={e => { e.preventDefault(); set('search', String(new FormData(e.currentTarget).get('q') || '').trim()); }}>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input name="q" defaultValue={f.search} key={f.search} placeholder="Search gifts" className="w-full rounded-full border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-theme-accent" />
+          </form>
+          <p className="ml-auto hidden text-sm text-gray-500 sm:block">{loading ? 'Loading…' : `${results.length} ${results.length === 1 ? 'gift' : 'gifts'}`}</p>
+          <div className="relative">
+            <select value={f.sort} onChange={e => set('sort', e.target.value)} aria-label="Sort"
+              className="appearance-none rounded-full border border-gray-200 bg-white py-2.5 pl-4 pr-9 text-sm outline-none focus:border-theme-accent">
+              <option value="popular">Recommended</option>
               <option value="newest">Newest</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
             </select>
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           </div>
+        </div>
 
-          <div className="flex flex-col md:flex-row gap-3 sm:gap-4 md:gap-6">
+        {active.length > 0 && (
+          <div className="mb-6 flex flex-wrap items-center gap-2">
+            {active.map(a => (
+              <button key={a.key} onClick={() => set(a.key, '')} className="inline-flex items-center gap-1.5 rounded-full bg-theme-ink px-3 py-1.5 text-xs font-medium text-white">
+                {a.label}<X className="h-3.5 w-3.5" />
+              </button>
+            ))}
+            <button onClick={clearAll} className="px-2 text-xs font-medium text-gray-500 underline underline-offset-2">Clear all</button>
+          </div>
+        )}
 
-            <AnimatePresence>
-              {showFilters && (
-                <>
-                  <motion.div
-                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                    onClick={() => setShowFilters(false)}
-                    className="fixed inset-0 bg-black/50 z-[70] md:hidden"
-                  />
-                  <motion.div
-                    initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }}
-                    transition={{ type: 'tween' }}
-                    className="fixed left-0 top-0 bottom-0 w-[280px] sm:w-[320px] bg-white z-[71] md:hidden overflow-y-auto"
-                  >
-                    <div className="p-4">
-                      <div className="flex items-center justify-between mb-4">
-                        <h3 className="font-serif text-lg font-semibold flex items-center gap-2">
-                          <SlidersHorizontal className="h-4 w-4" />Filters
-                        </h3>
-                        <button onClick={() => setShowFilters(false)} className="p-2 hover:bg-gray-100 rounded-full">
-                          <X className="h-5 w-5" />
-                        </button>
-                      </div>
-                      <FilterContent />
-                    </div>
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
+        <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
+          <aside className="hidden lg:block">
+            <div className="sticky top-28 max-h-[calc(100vh-8rem)] overflow-y-auto pr-2" data-lenis-prevent>{filterPanel}</div>
+          </aside>
 
-            <div className="hidden md:block w-56 lg:w-64 flex-shrink-0">
-              <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 sticky top-4">
-                <h3 className="font-serif text-lg font-semibold mb-4 flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4" />Filters
-                </h3>
-                <FilterContent />
+          <div>
+            {loading ? (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                {Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-gray-100" />)}
               </div>
-            </div>
-
-            <div className="flex-1 min-w-0">
-              {loading ? (
-                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3">
-                  {[...Array(8)].map((_, i) => (
-                    <div key={i} className="bg-white rounded-lg p-2 animate-pulse">
-                      <div className="aspect-square bg-gray-200 rounded-lg mb-2"></div>
-                      <div className="h-3 bg-gray-200 rounded mb-1.5"></div>
-                      <div className="h-3 bg-gray-200 rounded w-2/3 mb-1.5"></div>
-                      <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <>
-                  <div className="mb-2 text-xs sm:text-sm text-gray-600">
-                    Showing {filteredProducts.length} of {products.length} products
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3">
-                    {filteredProducts.map((product) => (
-                      <ProductCard key={product.id} product={product} />
-                    ))}
-                  </div>
-                  {filteredProducts.length === 0 && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-                      className="text-center py-8 sm:py-12"
-                    >
-                      <div className="text-4xl mb-3">😕</div>
-                      <h3 className="text-lg font-serif font-bold mb-2">No Products Found</h3>
-                      <p className="text-sm text-gray-600 mb-4">No products match your selected filters.</p>
-                      <button
-                        onClick={clearFilters}
-                        className="px-4 py-2 text-sm bg-premium-gold text-white rounded-lg hover:bg-premium-burgundy transition-colors"
-                      >Clear Filters</button>
-                    </motion.div>
-                  )}
-                </>
-              )}
-            </div>
+            ) : results.length === 0 ? (
+              <div className="rounded-2xl bg-theme-paper px-6 py-16 text-center">
+                <h2 className="font-serif text-2xl text-theme-ink">No gifts match these filters</h2>
+                <p className="mt-2 text-sm text-gray-600">Try removing a filter or browse everything.</p>
+                <button onClick={clearAll} className="mt-6 rounded-full bg-theme-ink px-6 py-3 text-sm text-white">Show all gifts</button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+                {results.map(r => <div key={`${r.kind}${r.id}`}>{r.node}</div>)}
+              </div>
+            )}
           </div>
         </div>
       </div>
-    </>
+
+      {/* Mobile filter sheet */}
+      <AnimatePresence>
+        {sheetOpen && (
+          <>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[80] bg-black/50" onClick={() => setSheetOpen(false)} />
+            <motion.div role="dialog" aria-label="Filters"
+              initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}
+              className="fixed inset-x-0 bottom-0 z-[81] flex max-h-[85vh] flex-col rounded-t-3xl bg-white">
+              <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+                <p className="font-serif text-xl text-theme-ink">Filters</p>
+                <button onClick={() => setSheetOpen(false)} aria-label="Close filters" className="rounded-full p-2 hover:bg-gray-100"><X className="h-5 w-5" /></button>
+              </div>
+              <div className="flex-1 overflow-y-auto px-5 py-5" data-lenis-prevent>{filterPanel}</div>
+              <div className="flex gap-3 border-t border-gray-100 p-4">
+                <button onClick={clearAll} className="flex-1 rounded-full border border-gray-200 py-3 text-sm font-medium">Clear</button>
+                <button onClick={() => setSheetOpen(false)} className="flex-[2] rounded-full bg-theme-ink py-3 text-sm font-semibold text-white">Show {results.length} {results.length === 1 ? 'gift' : 'gifts'}</button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
+
+const FilterGroup: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => {
+  const items = React.Children.toArray(children);
+  if (!items.length) return null;
+  return (
+    <div>
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-500">{title}</p>
+      <div className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">{items}</div>
+    </div>
+  );
+};
+
+const Option: React.FC<{ on: boolean; onClick: () => void; icon?: React.ReactNode; children: React.ReactNode }> = ({ on, onClick, icon, children }) => (
+  <button onClick={onClick} aria-pressed={on}
+    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors lg:rounded-lg lg:border-transparent lg:px-2.5 lg:py-1.5 lg:text-left ${
+      on ? 'border-theme-ink bg-theme-ink text-white lg:bg-theme-ink' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+    {icon && <span className={on ? 'text-theme-festive' : 'text-theme-accent-dark'}>{icon}</span>}
+    <span className="flex-1">{children}</span>
+    {on && <Check className="hidden h-4 w-4 lg:block" />}
+  </button>
+);
 
 export default Products;

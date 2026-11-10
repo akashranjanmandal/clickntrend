@@ -17,6 +17,11 @@ import ProductUpload from './ProductUpload';
 import ComboManager from './ComboManager';
 import EditProduct from './EditProduct';
 import InvoicePDF from './InvoicePDF';
+import ThemeManager from './ThemeManager';
+import ShopSetup from './ShopSetup';
+import MerchManager from './MerchManager';
+import CustomerManager from './CustomerManager';
+import TagEditor from './TagEditor';
 import CouponManager from './CouponManager';
 import { useApi } from '../../hooks/useApi';
 import { apiFetch } from '../../utils/api';
@@ -45,8 +50,9 @@ const AdminPanel: React.FC = () => {
   const [combos, setCombos] = useState<Combo[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'combos' | 'coupons' | 'categories' | 'genders' | 'hero' | 'reviews' | 'popups' | 'logo' | 'storage' | 'settings'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'combos' | 'coupons' | 'categories' | 'genders' | 'hero' | 'reviews' | 'popups' | 'logo' | 'storage' | 'settings' | 'theme' | 'shopsetup' | 'merch' | 'customers'>('dashboard');
   const [showProductUpload, setShowProductUpload] = useState(false);
+  const [tagging, setTagging] = useState<{ kind: 'product' | 'combo'; id: string; name: string } | null>(null);
   const [showComboManager, setShowComboManager] = useState(false);
   const [showEditProduct, setShowEditProduct] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -854,12 +860,44 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                       <span>Logo</span>
                     </button>
                     <button
+                      onClick={() => setActiveTab('theme')}
+                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
+                        activeTab === 'theme' ? 'bg-premium-cream text-premium-gold' : ''
+                      }`}
+                    >
+                      Festival theme
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('shopsetup')}
+                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
+                        activeTab === 'shopsetup' ? 'bg-premium-cream text-premium-gold' : ''
+                      }`}
+                    >
+                      Shop setup
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('merch')}
+                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
+                        activeTab === 'merch' ? 'bg-premium-cream text-premium-gold' : ''
+                      }`}
+                    >
+                      Tag products
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('customers')}
+                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
+                        activeTab === 'customers' ? 'bg-premium-cream text-premium-gold' : ''
+                      }`}
+                    >
+                      Customers
+                    </button>
+                    <button
                       onClick={() => setActiveTab('storage')}
                       className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
                         activeTab === 'storage' ? 'bg-premium-cream text-premium-gold' : ''
                       }`}
                     >
-                      ☁️ Cloud Storage
+                      Cloud Storage
                     </button>
                     <button
                       onClick={() => setActiveTab('settings')}
@@ -867,7 +905,7 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                         activeTab === 'settings' ? 'bg-premium-cream text-premium-gold' : ''
                       }`}
                     >
-                      ⚙️ Settings
+                      Settings
                     </button>
                   </div>
                 </div>
@@ -1830,6 +1868,13 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                   </td>
                   <td className="p-4">
                     <div className="flex space-x-2">
+                      <button
+                        onClick={() => setTagging({ kind: 'product', id: product.id, name: product.name })}
+                        className="rounded px-2 py-1 text-xs font-medium text-gray-700 ring-1 ring-gray-200 transition-colors hover:bg-gray-100"
+                        title="Tags: collections, occasions, recipients"
+                      >
+                        Tags
+                      </button>
                       <button 
                         onClick={() => handleEditProduct(product)}
                         className="p-2 hover:bg-gray-100 rounded transition-colors"
@@ -2105,6 +2150,13 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                             </td>
                             <td className="p-4">
                               <div className="flex space-x-2">
+                                <button
+                                  onClick={() => setTagging({ kind: 'combo', id: combo.id, name: combo.name })}
+                                  className="rounded px-2 py-1 text-xs font-medium text-gray-700 ring-1 ring-gray-200 transition-colors hover:bg-gray-100"
+                                  title="Tags: collections, occasions, recipients"
+                                >
+                                  Tags
+                                </button>
                                 <button 
                                   onClick={() => handleEditCombo(combo)}
                                   className="p-2 hover:bg-gray-100 rounded transition-colors"
@@ -2148,6 +2200,11 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
         {activeTab === 'logo' && <LogoManager />}
         {activeTab === 'storage' && <CloudFileManager />}
         {activeTab === 'settings' && <StoreSettings />}
+        {activeTab === 'theme' && <ThemeManager />}
+        {activeTab === 'shopsetup' && <ShopSetup />}
+        {activeTab === 'merch' && <MerchManager />}
+        {activeTab === 'customers' && <CustomerManager />}
+        {tagging && <TagEditor {...tagging} onClose={() => setTagging(null)} />}
       </div>
 
       {/* Order Details Modal with Enhanced Customization Display */}
@@ -2353,7 +2410,7 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
               )}
               {item.type === 'combo' && (
                 <span className="inline-block mt-1 text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">
-                  🎁 Combo
+                  Combo
                 </span>
               )}
               {item.gender && (

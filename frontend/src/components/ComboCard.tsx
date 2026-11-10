@@ -5,6 +5,7 @@ import { formatCurrency, getImageUrl,getProductImage  } from '../utils/helpers';
 import { useCart } from '../context/CartContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { HighlightBadges, WishlistHeart } from './CardExtras';
 
 interface ComboCardProps {
   combo: Combo;
@@ -133,12 +134,15 @@ const ComboCard: React.FC<ComboCardProps> = ({ combo, onShowMore }) => {
               </div>
             )}
             
+            <WishlistHeart kind="combo" id={combo.id} name={combo.name} className="absolute right-3 top-3 z-30" />
+            <HighlightBadges tags={combo.badges} className="absolute left-3 top-3 z-20" />
+
             {/* Discount Badge with Animation */}
             {savingsPercentage > 0 && (
               <motion.div 
                 initial={{ x: 50, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
-                className="absolute top-3 right-3 z-20"
+                className="absolute top-14 right-3 z-20"
               >
                 <div className="relative">
                   <div className="absolute inset-0 bg-gradient-to-r from-red-500 to-pink-500 rounded-full blur-md opacity-50" />

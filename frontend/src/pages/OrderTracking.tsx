@@ -52,25 +52,25 @@ const OrderTracking: React.FC = () => {
       case 'delivered':
         return <CheckCircle className="h-8 w-8 text-green-600" />;
       case 'shipped':
-        return <Truck className="h-8 w-8 text-blue-600" />;
+        return <Truck className="h-8 w-8 text-theme-ink" />;
       case 'processing':
       case 'paid':
-        return <Package className="h-8 w-8 text-purple-600" />;
+        return <Package className="h-8 w-8 text-theme-ink" />;
       case 'cancelled':
         return <XCircle className="h-8 w-8 text-red-600" />;
       default:
-        return <Clock className="h-8 w-8 text-yellow-600" />;
+        return <Clock className="h-8 w-8 text-theme-accent-dark" />;
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'delivered': return 'text-green-600';
-      case 'shipped': return 'text-blue-600';
+      case 'shipped': return 'text-theme-ink';
       case 'processing':
-      case 'paid': return 'text-purple-600';
+      case 'paid': return 'text-theme-ink';
       case 'cancelled': return 'text-red-600';
-      default: return 'text-yellow-600';
+      default: return 'text-theme-accent-dark';
     }
   };
 
@@ -231,7 +231,7 @@ const OrderTracking: React.FC = () => {
                                     style={{ backgroundColor: item.color_code }}
                                   />
                                 )}
-                                <span className="text-xs text-blue-700 font-medium">{item.color_name}</span>
+                                <span className="text-xs text-theme-ink font-medium">{item.color_name}</span>
                               </div>
                             )}
                             {item.size_name && (

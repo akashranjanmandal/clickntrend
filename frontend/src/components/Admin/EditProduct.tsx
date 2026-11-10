@@ -58,7 +58,7 @@ const EditProduct: React.FC<EditProductProps> = ({ product, onClose, onSuccess }
     max_customization_images: product.max_customization_images?.toString() || '10',
     max_customization_lines: product.max_customization_lines?.toString() || '10',
     social_proof_enabled: product.social_proof_enabled !== false,
-    social_proof_text: product.social_proof_text || '🔺{count} People are Purchasing Right Now',
+    social_proof_text: product.social_proof_text || '{count} people bought this in the last 7 days',
     social_proof_initial_count: product.social_proof_initial_count?.toString() || '5',
     social_proof_end_count: product.social_proof_end_count?.toString() || '15',
     is_active: product.is_active,
@@ -620,28 +620,12 @@ const EditProduct: React.FC<EditProductProps> = ({ product, onClose, onSuccess }
 
             {/* Social Proof */}
             <div className="border-t pt-4 mt-4">
-              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-premium-gold" />Marketing & Social Proof</h3>
+              <h3 className="text-lg font-semibold mb-4 flex items-center gap-2"><Users className="h-5 w-5 text-premium-gold" />Purchase count</h3>
               <div className="flex items-center gap-3 mb-4">
                 <input type="checkbox" id="social_proof_enabled" checked={formData.social_proof_enabled} onChange={e => setFormData({ ...formData, social_proof_enabled: e.target.checked })} className="rounded text-premium-gold" />
-                <label htmlFor="social_proof_enabled" className="font-medium">Enable Social Proof</label>
+                <label htmlFor="social_proof_enabled" className="font-medium">Show real purchase count</label>
               </div>
-              {formData.social_proof_enabled && (
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="md:col-span-3">
-                    <label className="block text-sm font-medium mb-2">Social Proof Text</label>
-                    <input type="text" value={formData.social_proof_text} onChange={e => setFormData({ ...formData, social_proof_text: e.target.value })} className="w-full px-4 py-3 border rounded-lg" placeholder="🔺{count} People are viewing this right now" />
-                    <p className="text-xs text-gray-500 mt-1">Use {'{count}'} as placeholder</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Initial Count</label>
-                    <input type="number" value={formData.social_proof_initial_count} onChange={e => setFormData({ ...formData, social_proof_initial_count: e.target.value })} min="1" className="w-full px-4 py-3 border rounded-lg" />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">End Count</label>
-                    <input type="number" value={formData.social_proof_end_count} onChange={e => setFormData({ ...formData, social_proof_end_count: e.target.value })} min="1" className="w-full px-4 py-3 border rounded-lg" />
-                  </div>
-                </div>
-              )}
+              <p className="text-xs text-gray-500">Shows “X people bought this in the last 7 days” on the product page — counted from real orders, and only after someone has bought it (never shows 0).</p>
             </div>
 
             {/* Customization */}

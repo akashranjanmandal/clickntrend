@@ -1,4 +1,5 @@
 /* Fonts are loaded from index.html (preconnect + stylesheet link) */
+@import '../themes/themes.css';
 
 @tailwind base;
 @tailwind components;
@@ -6,7 +7,13 @@
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    /* Smooth scrolling is done by Lenis (SmoothScroll.tsx); native smooth scroll would fight it */
+    scroll-behavior: auto;
+  }
+  /* Theme switches fade the colours instead of snapping */
+  body {
+    background-color: rgb(var(--c-paper));
+    transition: background-color 0.6s ease, color 0.6s ease;
   }
 
   body {
@@ -15,13 +22,13 @@
   }
 
   ::selection {
-    background: rgba(212, 175, 55, 0.3);
-    color: #1A1A1A;
+    background: rgb(var(--c-accent) / 0.3);
+    color: rgb(var(--c-ink));
   }
 
   /* Visible focus for keyboard users only */
   :focus-visible {
-    outline: 2px solid rgba(212, 175, 55, 0.7);
+    outline: 2px solid rgb(var(--c-accent) / 0.7);
     outline-offset: 3px;
     border-radius: 6px;
   }
@@ -47,9 +54,13 @@
 }
 
 @layer utilities {
+  /* Horizontal rails scroll by swipe/arrows without a visible scrollbar */
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+
   /* Metallic gold text (used for the logo fallback and accents) */
   .gold-text {
-    background: linear-gradient(135deg, #B8942E 0%, #E8CF73 45%, #D4AF37 100%);
+    background: linear-gradient(135deg, rgb(var(--c-accent-dark)) 0%, rgb(var(--c-accent-light)) 45%, rgb(var(--c-accent)) 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

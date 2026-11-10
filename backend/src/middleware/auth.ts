@@ -1,21 +1,12 @@
-import express, { Request, Response, NextFunction } from "express";
-export const requireAuth = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  const authHeader = req.headers.authorization;
+import type { Request, Response, NextFunction } from 'express';
+import { verifyToken } from '../utils/tokens';
 
-  if (!authHeader?.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Unauthorized' });
+/** Admin-only routes: needs a valid, unexpired admin token (from POST /api/admin-auth/login) */
+export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+  const header = req.headers.authorization;
+  const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : null;
+  if (!verifyToken('admin', token)) {
+    return res.status(401).json({ error: 'Your admin session has expired. Please sign in again.', code: 'ADMIN_AUTH' });
   }
-
-  const token = authHeader.split(' ')[1];
-
-  if (!token || token.length < 10) {
-    return res.status(401).json({ error: 'Invalid token' });
-  }
-
-  // ✅ Token accepted (demo)
   next();
 };

@@ -119,7 +119,7 @@ const LinkPicker: React.FC<LinkPickerProps> = ({ value, onChange, label = 'CTA L
               {value
                 ? (() => {
                     const name = decodeURIComponent(value.split('category=')[1] || '');
-                    return name ? `📂 ${name}` : value;
+                    return name ? `Category: ${name}` : value;
                   })()
                 : 'Select a category…'}
             </span>
@@ -203,7 +203,7 @@ const LinkPicker: React.FC<LinkPickerProps> = ({ value, onChange, label = 'CTA L
                 ? (() => {
                     const id = value.split('id=')[1];
                     const found = combos.find(c => c.id === id);
-                    return found ? `🎁 ${found.name}` : value;
+                    return found ? `Combo: ${found.name}` : value;
                   })()
                 : 'Select a combo…'}
             </span>

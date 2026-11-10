@@ -414,7 +414,7 @@ const LogoManager: React.FC = () => {
                 {/* Logo Upload */}
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Logo (PNG, SVG, JPG, GIF) {formData.logo_file?.type === 'image/gif' && '✓ GIF Selected'}
+                    Logo (PNG, SVG, JPG, GIF) {formData.logo_file?.type === 'image/gif' && '(GIF selected)'}
                   </label>
                   <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
                     {logoPreview ? (

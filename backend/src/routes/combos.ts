@@ -1,6 +1,7 @@
 import express from 'express';
 import { pool } from '../utils/db';
 import { requireAuth } from '../middleware/auth';
+import { activeHighlights } from '../utils/highlights';
 
 const router = express.Router();
 
@@ -37,6 +38,7 @@ router.get('/', async (req, res) => {
 
     const data = combosResult.rows.map((combo: any) => ({
       ...combo,
+      badges: activeHighlights(combo),
       categories: (combo.combo_categories || []).map((cc: any) => cc.category),
       combo_products: (combo.combo_products || []).map((cp: any) => ({
         ...cp,
@@ -179,6 +181,7 @@ router.get('/category/:categoryId', async (req, res) => {
 
     const combos = result.rows.map((combo: any) => ({
       ...combo,
+      badges: activeHighlights(combo),
       categories: (combo.combo_categories || []).map((cc: any) => cc.category),
     }));
     res.json(combos);
@@ -216,6 +219,7 @@ router.get('/admin/all', requireAuth, async (req, res) => {
 
     const data = result.rows.map((combo: any) => ({
       ...combo,
+      badges: activeHighlights(combo),
       categories: (combo.combo_categories || []).map((cc: any) => cc.category),
     }));
     res.json(data);

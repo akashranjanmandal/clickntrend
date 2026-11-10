@@ -17,6 +17,7 @@ const Privacy: React.FC = () => (
 
     <h2>Information we collect</h2>
     <ul>
+      <li><strong>Account details:</strong> if you sign in with Google, we receive your name, email address and profile photo from Google. We do not receive your Google password.</li>
       <li><strong>Order and contact details:</strong> name, email, phone number (and an optional alternative number), delivery address, and any special instructions.</li>
       <li><strong>Personalisation content:</strong> photos and text you upload to personalise a gift.</li>
       <li><strong>Order history:</strong> products ordered, amounts, payment status and delivery status.</li>
@@ -44,16 +45,17 @@ const Privacy: React.FC = () => (
         <tr><td>Courier and logistics partners</td><td>Delivering your order (name, phone, address)</td></tr>
         <tr><td>Cloudflare</td><td>Securely storing product images and the photos you upload</td></tr>
         <tr><td>Hostinger</td><td>Sending order and support emails</td></tr>
-        <tr><td>Meta (Facebook / Instagram)</td><td>Measuring and improving our ads through the Meta Pixel</td></tr>
+        <tr><td>Google</td><td>Signing in to your account with your Google account</td></tr>
+        <tr><td>Meta (Facebook / Instagram)</td><td>Measuring and improving our ads through the Meta Pixel (only if you accept marketing cookies)</td></tr>
         <tr><td>OpenStreetMap (Nominatim)</td><td>Turning your location into an address, only if you use "use my location" at checkout</td></tr>
       </tbody>
     </table>
     <p>We do not sell your personal information. We may disclose information if required by law or to protect our rights and customers.</p>
 
-    <h2>Cookies and similar technologies</h2>
+    <h2 id="cookies">Cookies and similar technologies</h2>
     <ul>
-      <li><strong>Essential storage</strong> on your device keeps your cart and checkout progress working.</li>
-      <li><strong>Advertising measurement:</strong> we use the Meta Pixel to understand how our ads perform. You can control ad personalisation in your Facebook/Instagram ad settings and block cookies in your browser settings.</li>
+      <li><strong>Essential (always on):</strong> a secure sign-in cookie keeps you logged in to your account, and storage on your device keeps your cart, wishlist and checkout progress working. The site cannot work without these.</li>
+      <li><strong>Marketing (only if you accept):</strong> the Meta Pixel helps us understand how our ads perform. It is not loaded unless you choose “Accept all” in the cookie notice. You can change your choice any time with “Cookie settings” at the bottom of every page.</li>
     </ul>
 
     <h2>How long we keep it</h2>

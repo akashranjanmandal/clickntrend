@@ -65,9 +65,9 @@ const CategoryManager: React.FC = () => {
 
   const hoverEffects = [
     { value: 'scale', label: 'Scale', icon: '↗️' },
-    { value: 'rotate', label: 'Rotate', icon: '🔄' },
+    { value: 'rotate', label: 'Rotate', icon: '' },
     { value: 'bounce', label: 'Bounce', icon: '⬆️' },
-    { value: 'pulse', label: 'Pulse', icon: '✨' },
+    { value: 'pulse', label: 'Pulse', icon: '' },
   ];
 
   const lucideIcons = [
@@ -91,7 +91,7 @@ const CategoryManager: React.FC = () => {
     { name: 'Sun', component: Sun },
   ];
 
-  const commonEmojis = ['🎂', '💝', '❤️', '💍', '💼', '🎄', '🌿', '👶', '🏠', '🙏', '🎁', '✨', '🌟', '🎈', '🎉', '🥂', '🍫', '🌹', '💐', '👔', '🎀', '🎗️', '🌺', '🎊'];
+  const commonEmojis: string[] = []; // emoji icons are no longer offered (the shop shows line icons or images)
 
   useEffect(() => { fetchCategories(); }, []);
 
@@ -395,11 +395,10 @@ const CategoryManager: React.FC = () => {
                 <div>
                   <label className="block text-sm font-medium mb-3">Icon Type *</label>
                   <div className="flex gap-4 mb-4">
-                    {(['lucide', 'emoji', 'image'] as const).map(type => (
+                    {(['lucide', 'image'] as const).map(type => (
                       <label key={type} className={`flex items-center gap-2 px-4 py-2 border rounded-lg cursor-pointer transition-colors ${formData.icon_type === type ? 'border-premium-gold bg-premium-gold/10' : 'border-gray-200 hover:border-gray-300'}`}>
-                        <input type="radio" value={type} checked={formData.icon_type === type} onChange={() => setFormData({ ...formData, icon_type: type, icon: type === 'lucide' ? 'Gift' : type === 'emoji' ? '🎁' : '', image_url: '' })} className="hidden" />
+                        <input type="radio" value={type} checked={formData.icon_type === type} onChange={() => setFormData({ ...formData, icon_type: type, icon: type === 'lucide' ? 'Gift' : '', image_url: '' })} className="hidden" />
                         {type === 'lucide' && <><Star className="h-4 w-4" /> Lucide Icon</>}
-                        {type === 'emoji' && <>🎁 Emoji</>}
                         {type === 'image' && <><ImageIcon className="h-4 w-4" /> Custom Image</>}
                       </label>
                     ))}
@@ -437,7 +436,7 @@ const CategoryManager: React.FC = () => {
                         <div className="flex items-center gap-4">
                           <img src={formData.image_url} alt="Icon preview" className="w-16 h-16 object-contain rounded-lg border" />
                           <div>
-                            <p className="text-sm font-medium text-green-700">✓ Icon uploaded</p>
+                            <p className="text-sm font-medium text-green-700">Icon uploaded</p>
                             <button type="button" onClick={() => setFormData({ ...formData, image_url: '', icon: '' })} className="text-sm text-red-600 hover:underline mt-1">Remove & upload new</button>
                           </div>
                         </div>

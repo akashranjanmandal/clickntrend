@@ -320,7 +320,7 @@ const PopupManager: React.FC = () => {
                         >
                           <X className="h-3 w-3" />
                         </button>
-                        <p className="text-xs text-green-600 mt-1">✓ Image uploaded</p>
+                        <p className="text-xs text-green-600 mt-1">Image uploaded</p>
                       </div>
                     ) : (
                       <label className={`flex flex-col items-center gap-3 py-8 border-2 border-dashed rounded-xl cursor-pointer transition-colors ${uploadingImage ? 'border-gray-300 bg-gray-50' : 'border-gray-300 hover:border-premium-gold hover:bg-premium-gold/5'}`}>

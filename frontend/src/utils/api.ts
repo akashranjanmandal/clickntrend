@@ -31,6 +31,14 @@ async function toApiError(res: Response, prefix = 'API error'): Promise<ApiError
   return new ApiError(`${prefix} ${res.status}`, res.status);
 }
 
+/** Admin token expired or invalid → back to the admin sign-in */
+function adminSessionExpired(err: ApiError) {
+  if (err.status === 401 && err.code === 'ADMIN_AUTH' && localStorage.getItem('admin_token')) {
+    localStorage.removeItem('admin_token');
+    if (window.location.pathname.startsWith('/admin')) window.location.href = '/admin';
+  }
+}
+
 const getBaseUrl = (): string => {
   const raw = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
   // Safety: if someone accidentally set it to end with /api, strip it to avoid doubling
@@ -62,11 +70,13 @@ export const apiFetch = async <T = any>(
     ...(options.headers as Record<string, string> || {}),
   };
 
-  console.log(`🌐 apiFetch [${import.meta.env.MODE}]:`, url);
-
   const res = await fetch(url, { ...options, headers });
 
-  if (!res.ok) throw await toApiError(res);
+  if (!res.ok) {
+    const err = await toApiError(res);
+    adminSessionExpired(err);
+    throw err;
+  }
 
   return res.json();
 };
@@ -107,7 +117,11 @@ export const uploadFetch = async <T = any>(
     body: formData,
   });
 
-  if (!res.ok) throw await toApiError(res, 'Upload error');
+  if (!res.ok) {
+    const err = await toApiError(res, 'Upload error');
+    adminSessionExpired(err);
+    throw err;
+  }
 
   return res.json();
 };

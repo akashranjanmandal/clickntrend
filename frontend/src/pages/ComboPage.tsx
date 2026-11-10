@@ -1,15 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { ShoppingCart, Package, AlertCircle, PenTool, Share2, ArrowLeft, ChevronLeft, ChevronRight, Truck, Shield, RefreshCw, Check, Tag } from 'lucide-react';
-import { Combo, ComboProduct, CustomizationData, Product } from '../types';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { PenTool, Share2, ChevronLeft, ChevronRight, Truck, RefreshCw, PhoneCall, Check, Package } from 'lucide-react';
+import { Combo, CustomizationData, Product } from '../types';
 import { getImageUrl, formatCurrency, getProductImage } from '../utils/helpers';
 import { useCart } from '../context/CartContext';
 import { apiFetch } from '../utils/api';
 import { setSeo, absoluteUrl } from '../utils/seo';
 import ItemUnavailable from '../components/ItemUnavailable';
-import ComboCustomizationWizard, { WizardDrafts, missingFor } from '../components/ComboCustomizationWizard';
+import ComboCustomizationWizard, { WizardDrafts } from '../components/ComboCustomizationWizard';
 import toast from 'react-hot-toast';
 import { shareItem, extractId } from '../utils/share';
+import { HighlightBadges, WishlistHeart } from '../components/CardExtras';
+import { BUSINESS } from '../content/business';
 
 const ComboPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -24,7 +26,7 @@ const ComboPage: React.FC = () => {
   // and reopening it continues where the customer left off.
   const [showWizard, setShowWizard] = useState(false);
   const [drafts, setDrafts] = useState<WizardDrafts>({});
-  const autoSlideRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
 
   // Repair pasted/garbled links to the clean URL, keeping any query string
   useEffect(() => {
@@ -34,13 +36,6 @@ const ComboPage: React.FC = () => {
     else { setCombo(null); setLoading(false); }
   }, [id]);
 
-  useEffect(() => {
-    if (!combo) return;
-    const imgs = getAllImages(combo);
-    if (imgs.length <= 1) return;
-    autoSlideRef.current = setInterval(() => setSelectedImageIdx(p => (p + 1) % imgs.length), 3000);
-    return () => { if (autoSlideRef.current) clearInterval(autoSlideRef.current); };
-  }, [combo]);
 
   // SEO: share preview + structured data for the combo
   useEffect(() => {
@@ -74,7 +69,6 @@ const ComboPage: React.FC = () => {
     });
   }, [combo]);
 
-  const pauseSlide = () => { if (autoSlideRef.current) clearInterval(autoSlideRef.current); };
   const getAllImages = (c: Combo) => [c.image_url, ...(c.additional_images || [])].filter(Boolean) as string[];
 
   const fetchCombo = async (comboId: string) => {
@@ -94,8 +88,9 @@ const ComboPage: React.FC = () => {
   };
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="text-center"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-yellow-500 mx-auto mb-4"></div><p className="text-gray-500">Loading combo…</p></div>
+    <div className="container mx-auto grid gap-10 px-4 py-8 lg:grid-cols-2">
+      <div className="aspect-square animate-pulse rounded-2xl bg-gray-100" />
+      <div className="space-y-4"><div className="h-8 w-3/4 animate-pulse rounded bg-gray-100" /><div className="h-40 animate-pulse rounded bg-gray-100" /></div>
     </div>
   );
   if (!combo) return (
@@ -138,8 +133,7 @@ const ComboPage: React.FC = () => {
     addItem({ id: `combo-${combo.id}-${Date.now()}`, name: combo.name, price: finalPrice, quantity: 1, image_url: combo.image_url || '', type: 'combo', combo_products: payload } as any);
     setShowWizard(false);
     setDrafts({});
-    toast.success('Combo added to cart!');
-    navigate('/');
+    toast.success('Combo added to cart');
   };
 
   const wizardItems = customizableItems.map(({ item, index }) => ({
@@ -153,213 +147,142 @@ const ComboPage: React.FC = () => {
     return (p.has_colors && p.colors && p.colors.length > 0 && !v.colorId) || (p.has_sizes && p.sizes && p.sizes.length > 0 && !v.sizeId);
   });
 
+  const img = allImages[Math.min(selectedImageIdx, allImages.length - 1)];
+  const go = (d: number) => setSelectedImageIdx(i => (i + d + allImages.length) % allImages.length);
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex items-center gap-2 text-xs sm:text-sm text-gray-500 overflow-x-auto whitespace-nowrap">
-          <button onClick={() => navigate(-1)} className="flex items-center gap-1 hover:text-yellow-600 flex-shrink-0"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
-          <span>/</span><button onClick={() => navigate('/')} className="hover:text-yellow-600 flex-shrink-0">Home</button>
-          <span>/</span><button onClick={() => navigate('/combos')} className="hover:text-yellow-600 flex-shrink-0">Combos</button>
-          <span>/</span><span className="text-gray-800 font-medium truncate max-w-[140px] sm:max-w-xs">{combo.name}</span>
+    <div className="bg-white pb-28 md:pb-16">
+      <nav aria-label="Breadcrumb" className="container mx-auto flex items-center gap-2 overflow-x-auto whitespace-nowrap px-4 py-4 text-xs text-gray-500">
+        <Link to="/" className="hover:text-theme-ink">Home</Link><span>/</span>
+        <Link to="/combos" className="hover:text-theme-ink">Gift combos</Link><span>/</span>
+        <span className="truncate text-gray-800">{combo.name}</span>
+      </nav>
+
+      <div className="container mx-auto grid gap-8 px-4 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+        {/* Gallery */}
+        <div className="lg:sticky lg:top-36 lg:self-start">
+          <div className="relative -mx-4 lg:mx-0">
+            <div ref={galleryRef} onScroll={() => { const el = galleryRef.current; if (el) setSelectedImageIdx(Math.round(el.scrollLeft / el.clientWidth)); }}
+              className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto lg:hidden">
+              {allImages.map((u, i) => (
+                <div key={i} className="aspect-square w-full shrink-0 snap-center bg-gray-50"><img src={getImageUrl(u)} alt={i ? '' : combo.name} className="h-full w-full object-cover" /></div>
+              ))}
+            </div>
+            <div className="group relative hidden aspect-square overflow-hidden rounded-2xl bg-gray-50 lg:block">
+              {img && <img src={getImageUrl(img)} alt={combo.name} className="h-full w-full object-cover" />}
+              {allImages.length > 1 && (<>
+                <button onClick={() => go(-1)} aria-label="Previous photo" className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 opacity-0 shadow transition-opacity group-hover:opacity-100"><ChevronLeft className="h-5 w-5" /></button>
+                <button onClick={() => go(1)} aria-label="Next photo" className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 opacity-0 shadow transition-opacity group-hover:opacity-100"><ChevronRight className="h-5 w-5" /></button>
+              </>)}
+            </div>
+            {allImages.length > 1 && (
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/30 px-2.5 py-1.5 backdrop-blur lg:hidden">
+                {allImages.map((_, i) => <span key={i} className={`h-1.5 rounded-full ${i === selectedImageIdx ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}`} />)}
+              </div>
+            )}
+          </div>
+          {allImages.length > 1 && (
+            <div className="mt-3 hidden gap-3 lg:flex">
+              {allImages.map((u, i) => (
+                <button key={i} onClick={() => setSelectedImageIdx(i)} aria-label={`Show photo ${i + 1}`}
+                  className={`h-20 w-20 overflow-hidden rounded-xl ring-2 ${i === selectedImageIdx ? 'ring-theme-ink' : 'ring-transparent hover:ring-gray-200'}`}>
+                  <img src={getImageUrl(u)} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Buying panel */}
+        <div>
+          <HighlightBadges tags={combo.badges} className="mb-3 !flex-row" max={3} />
+          <div className="flex items-start gap-3">
+            <div className="flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-theme-accent-dark">Gift combo · {comboProducts.length} items</p>
+              <h1 className="mt-1 font-serif text-3xl font-light leading-tight text-theme-ink md:text-4xl">{combo.name}</h1>
+            </div>
+            <WishlistHeart kind="combo" id={combo.id} name={combo.name} className="!shadow-none ring-1 ring-gray-200" />
+            <button onClick={() => shareItem('combo', combo.id, combo.name)} aria-label="Share" className="flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-gray-200 hover:bg-gray-50"><Share2 className="h-4 w-4" /></button>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-baseline gap-3">
+            <span className="text-3xl font-semibold text-theme-ink">{formatCurrency(finalPrice)}</span>
+            {savings > 0 && <span className="text-lg text-gray-400 line-through">{formatCurrency(originalPrice)}</span>}
+            {savingsPercentage > 0 && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">You save {formatCurrency(savings)}</span>}
+          </div>
+          <p className="mt-1 text-xs text-gray-500">Inclusive of all taxes</p>
+          {combo.description && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-gray-700">{combo.description}</p>}
+
+          {/* What's inside */}
+          <div className="mt-8">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">What’s inside</h2>
+            <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-100">
+              {comboProducts.map((item, idx) => {
+                const p = item.product as Product | undefined; if (!p) return null;
+                const v = selectedVariants.get(p.id) || {};
+                const colors = (p.colors || []).filter((c: any) => c.is_active !== false);
+                const sizes = (p.sizes || []).filter((s: any) => s.is_active !== false);
+                return (
+                  <li key={idx} className="p-4">
+                    <div className="flex gap-4">
+                      <img src={getImageUrl(v.colorImage || getProductImage(p))} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <Link to={`/product/${p.id}`} className="line-clamp-2 text-sm font-medium text-theme-ink hover:underline">{p.name}</Link>
+                        <p className="mt-0.5 text-xs text-gray-500">Qty {item.quantity || 1}{p.is_customizable && ' · personalised'}</p>
+                      </div>
+                    </div>
+                    {p.has_colors && colors.length > 0 && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 pl-20">
+                        {colors.map((c: any) => {
+                          const on = v.colorId === c.id;
+                          return (
+                            <button key={c.id} onClick={() => setVariant(p.id, { colorId: c.id, colorName: c.color_name, colorCode: c.color_code, colorImage: c.image_url })}
+                              aria-label={`${p.name}: ${c.color_name}`} aria-pressed={on}
+                              className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs ${on ? 'border-theme-ink bg-theme-ink text-white' : 'border-gray-200 text-gray-700'}`}>
+                              <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: c.color_code }} />{c.color_name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {p.has_sizes && sizes.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2 pl-20">
+                        {sizes.map((sz: any) => {
+                          const on = v.sizeId === sz.id;
+                          return (
+                            <button key={sz.id} onClick={() => setVariant(p.id, { sizeId: sz.id, sizeName: sz.size_name, sizeCode: sz.size_code })} aria-pressed={on}
+                              className={`rounded-full border px-3.5 py-2 text-xs ${on ? 'border-theme-ink bg-theme-ink text-white' : 'border-gray-200 text-gray-700'}`}>{sz.size_name}</button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {needsSelection && <p className="mt-4 text-xs font-medium text-amber-700">Choose a colour/size for each item above to continue.</p>}
+          <button onClick={handleAddToCart} disabled={needsSelection}
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-theme-ink px-6 py-4 text-sm font-semibold text-white transition-colors hover:bg-theme-accent-dark disabled:opacity-50">
+            {customizableItems.length > 0 ? <><PenTool className="h-4 w-4" />Personalise & add · {formatCurrency(finalPrice)}</> : <>Add combo to cart · {formatCurrency(finalPrice)}</>}
+          </button>
+          {customizableItems.length > 0 && <p className="mt-2 text-center text-xs text-gray-500">You’ll add photos and text for {customizableItems.length} item{customizableItems.length === 1 ? '' : 's'} in the next step.</p>}
+
+          <ul className="mt-8 space-y-3 rounded-2xl bg-theme-paper p-5 text-sm text-gray-700">
+            <li className="flex gap-3"><Package className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Packed together, gift-ready</li>
+            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Free shipping above {formatCurrency(BUSINESS.shipping.freeAbove)} · delivered in {BUSINESS.shipping.days}</li>
+            <li className="flex gap-3"><PhoneCall className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Cancel by phone within 2 hours of ordering</li>
+            <li className="flex gap-3"><RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Damaged or wrong item? Report within 48 hours for a replacement</li>
+          </ul>
+          <p className="mt-6 text-sm text-gray-600">Want a different mix? <Link to="/custom-combo" className="font-medium text-theme-ink underline">Build your own combo</Link> <Check className="inline h-3.5 w-3.5 text-emerald-600" /> save up to 30%.</p>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-
-          {/* Images */}
-          <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-16">
-              <div className="relative bg-white rounded-xl sm:rounded-2xl overflow-hidden shadow-sm group" style={{ aspectRatio: '1/1' }}>
-                <img src={getImageUrl(allImages[selectedImageIdx] || '')} alt={combo.name}
-                  className="w-full h-full object-cover transition-transform duration-500"
-                  onError={(e) => { e.currentTarget.src = '/logo.png'; }} />
-                {allImages.length > 1 && (
-                  <>
-                    <button onClick={() => { pauseSlide(); setSelectedImageIdx(i => (i - 1 + allImages.length) % allImages.length); }}
-                      className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 bg-white/90 rounded-full shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" /></button>
-                    <button onClick={() => { pauseSlide(); setSelectedImageIdx(i => (i + 1) % allImages.length); }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 bg-white/90 rounded-full shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" /></button>
-                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
-                      {allImages.map((_, i) => <button key={i} onClick={() => { pauseSlide(); setSelectedImageIdx(i); }} className={`h-1.5 rounded-full transition-all ${selectedImageIdx === i ? 'bg-yellow-500 w-3' : 'bg-white/60 w-1.5'}`} />)}
-                    </div>
-                  </>
-                )}
-                {savingsPercentage > 0 && <div className="absolute top-2 left-2 bg-red-500 text-white px-2 py-0.5 rounded-full text-xs font-bold">-{savingsPercentage}% OFF</div>}
-                {customizableItems.length > 0 && <div className="absolute top-2 right-2 bg-purple-600 text-white px-2 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1"><PenTool className="h-2.5 w-2.5" /> Customisable</div>}
-              </div>
-              {allImages.length > 1 && (
-                <div className="flex gap-2 mt-2 sm:mt-3 overflow-x-auto pb-1">
-                  {allImages.map((url, idx) => (
-                    <button key={idx} onClick={() => { pauseSlide(); setSelectedImageIdx(idx); }}
-                      className={`flex-shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg sm:rounded-xl overflow-hidden border-2 transition-all ${selectedImageIdx === idx ? 'border-yellow-500 shadow' : 'border-gray-200 hover:border-yellow-300'}`}>
-                      <img src={getImageUrl(url)} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.src = '/logo.png'; }} />
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="hidden sm:grid grid-cols-3 gap-2 mt-4">
-                {[{ icon: Shield, label: 'Secure Pay', sub: '100% safe' }, { icon: Truck, label: 'Free Ship', sub: 'All orders' }, { icon: RefreshCw, label: 'Returns', sub: '7-day policy' }].map(({ icon: Icon, label, sub }) => (
-                  <div key={label} className="bg-white rounded-xl p-3 text-center border"><Icon className="h-4 w-4 mx-auto text-yellow-600 mb-1" /><p className="text-xs font-medium text-gray-700">{label}</p><p className="text-xs text-gray-400">{sub}</p></div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Details */}
-          <div className="lg:col-span-7 space-y-3 sm:space-y-4">
-
-            {/* Title + price */}
-            <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                    <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full font-medium flex items-center gap-1"><Tag className="h-3 w-3" /> Combo</span>
-                    {combo.category && <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{combo.category}</span>}
-                  </div>
-                  <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 leading-tight">{combo.name}</h1>
-                </div>
-                <button onClick={() => shareItem('combo', combo.id, combo.name)} aria-label="Share this combo" className="p-2 rounded-full hover:bg-gray-100 flex-shrink-0">
-                  <Share2 className="h-4 w-4 sm:h-5 sm:w-5 text-gray-500" />
-                </button>
-              </div>
-              {combo.description && <p className="text-gray-500 text-xs sm:text-sm mt-2 leading-relaxed">{combo.description}</p>}
-              <div className="mt-3 flex flex-wrap items-baseline gap-2 sm:gap-3">
-                <span className="text-3xl sm:text-4xl font-bold text-yellow-600">{formatCurrency(finalPrice)}</span>
-                {savings > 0 && <>
-                  <span className="text-base sm:text-xl text-gray-400 line-through">{formatCurrency(originalPrice)}</span>
-                  <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">Save {formatCurrency(savings)} ({savingsPercentage}%)</span>
-                </>}
-              </div>
-              <p className="text-xs text-gray-400 mt-1">Inclusive of all taxes • Free delivery</p>
-            </div>
-
-            {/* Included items */}
-            <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-5 shadow-sm">
-              <h2 className="text-sm sm:text-base font-bold text-gray-800 mb-3 flex items-center gap-2"><Package className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-600" /> Included Items ({comboProducts.length})</h2>
-              <div className="space-y-3">
-                {comboProducts.map((item: ComboProduct, idx: number) => {
-                  const p = item.product; if (!p) return null;
-                  const v = selectedVariants.get(p.id) || {};
-                  // Use selected colour image → first active colour image → product image_url
-                  const displayImg = v.colorImage
-                    || (p.colors && p.colors.length > 0 ? (p.colors.find((c: any) => c.is_active)?.image_url || p.image_url) : p.image_url)
-                    || p.image_url
-                    || '';
-                  const hasColors = p.has_colors && p.colors && p.colors.length > 0;
-                  const hasSizes = p.has_sizes && p.sizes && p.sizes.length > 0;
-                  const allOk = (!hasColors || !!v.colorId) && (!hasSizes || !!v.sizeId);
-                  return (
-                    <div key={idx} className={`p-3 sm:p-4 rounded-xl border-2 transition-colors ${allOk ? 'border-green-100 bg-green-50/30' : 'border-amber-200 bg-amber-50/30'}`}>
-                      <div className="flex items-start gap-3">
-                        <div className="relative flex-shrink-0">
-                          <img src={getImageUrl(displayImg)} alt={p.name} className="w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-xl" onError={(e) => { e.currentTarget.src = '/logo.png'; }} />
-                          {allOk && <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center"><Check className="h-2.5 w-2.5 text-white" /></div>}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <p className="font-semibold text-xs sm:text-sm text-gray-800">{p.name}</p>
-                              <p className="text-xs text-gray-500">Qty: {item.quantity} × {formatCurrency(p.price)}</p>
-                              {p.is_customizable && <span className="inline-flex items-center gap-1 mt-1 text-[10px] bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded-full"><PenTool className="h-2 w-2" /> Customisable</span>}
-                            </div>
-                            <p className="font-bold text-xs sm:text-sm text-gray-800 flex-shrink-0">{formatCurrency(p.price * item.quantity)}</p>
-                          </div>
-                          {hasColors && (
-                            <div className="mt-2">
-                              <p className="text-xs font-medium text-gray-600 mb-1">Colour: {v.colorName ? <span className="text-green-600">{v.colorName}</span> : <span className="text-red-500">select</span>}</p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {p.colors!.filter(c => c.is_active).map(color => (
-                                  <button key={color.id} onClick={() => setVariant(p.id, { colorId: color.id, colorName: color.color_name, colorCode: color.color_code, colorImage: color.image_url })}
-                                    className={`relative flex flex-col items-center gap-0.5 p-1.5 border-2 rounded-lg transition-all ${v.colorId === color.id ? 'border-yellow-500 bg-yellow-50' : 'border-gray-200 hover:border-yellow-300'}`} title={color.color_name}>
-                                    <div className="w-6 h-6 rounded-full border border-gray-200" style={{ backgroundColor: color.color_code || '#ccc' }} />
-                                    <span className="text-[10px] font-medium max-w-[44px] text-center leading-tight">{color.color_name}</span>
-                                    {v.colorId === color.id && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-yellow-500 rounded-full flex items-center justify-center"><Check className="h-2 w-2 text-white" /></span>}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          {hasSizes && (
-                            <div className="mt-2">
-                              <p className="text-xs font-medium text-gray-600 mb-1">Size: {v.sizeName ? <span className="text-green-600">{v.sizeName}</span> : <span className="text-red-500">select</span>}</p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {p.sizes!.filter(s => s.is_active).map(size => (
-                                  <button key={size.id} onClick={() => setVariant(p.id, { sizeId: size.id, sizeName: size.size_name, sizeCode: size.size_code })}
-                                    className={`px-2.5 py-1 text-xs border-2 rounded-lg font-medium transition-all ${v.sizeId === size.id ? 'border-yellow-500 bg-yellow-50 text-yellow-700' : 'border-gray-200 text-gray-600 hover:border-yellow-300'}`}>
-                                    {size.size_code || size.size_name}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {customizableItems.length > 0 && (
-              <div className="bg-white rounded-xl sm:rounded-2xl p-4 shadow-sm flex items-start gap-3 border-l-4 border-purple-500">
-                <AlertCircle className="h-4 w-4 text-purple-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs sm:text-sm font-semibold text-purple-800">Personalisation included</p>
-                  <p className="text-xs text-purple-600 mt-0.5">
-                    {customizableItems.length > 1
-                      ? `You'll add your photos/text to ${customizableItems.length} items, one at a time, then review before adding to cart.`
-                      : `You'll add your photos/text after clicking Personalise.`}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {needsSelection && (
-              <div className="bg-amber-50 border border-amber-200 rounded-xl sm:rounded-2xl p-3 sm:p-4">
-                <p className="text-xs sm:text-sm font-semibold text-amber-800 mb-1.5">⚠️ Selection required:</p>
-                <ul className="space-y-1">
-                  {comboProducts.map(item => {
-                    const p = item.product; if (!p) return null;
-                    const v = selectedVariants.get(p.id) || {};
-                    const nc = p.has_colors && p.colors && p.colors.length > 0 && !v.colorId;
-                    const ns = p.has_sizes && p.sizes && p.sizes.length > 0 && !v.sizeId;
-                    if (!nc && !ns) return null;
-                    return <li key={p.id} className="text-xs text-amber-700 flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0" /><strong>{p.name}</strong>{nc && ' — colour'}{nc && ns && ' &'}{ns && ' size'}</li>;
-                  })}
-                </ul>
-              </div>
-            )}
-
-            {/* Price summary + CTA */}
-            <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-5 shadow-sm">
-              <div className="space-y-1.5 mb-4 text-xs sm:text-sm">
-                <div className="flex justify-between text-gray-500"><span>Products MRP</span><span className={savings > 0 ? 'line-through text-gray-400' : ''}>{formatCurrency(originalPrice)}</span></div>
-                {savings > 0 && <div className="flex justify-between text-green-600 font-medium"><span>Combo Discount</span><span>-{formatCurrency(savings)}</span></div>}
-                <div className="flex justify-between text-green-600"><span>Shipping</span><span className="font-medium">FREE</span></div>
-                <div className="border-t pt-2 flex justify-between font-bold text-sm sm:text-base"><span>Total</span><span className="text-yellow-600 text-lg sm:text-xl">{formatCurrency(finalPrice)}</span></div>
-              </div>
-              <button onClick={handleAddToCart} className="w-full py-3.5 sm:py-4 bg-yellow-500 text-white rounded-xl hover:bg-yellow-600 active:scale-95 transition-all font-semibold text-base sm:text-lg flex items-center justify-center gap-2 shadow-md">
-                <ShoppingCart className="h-4 w-4 sm:h-5 sm:w-5" />
-                {customizableItems.length === 0
-                  ? `Add Combo · ${formatCurrency(finalPrice)}`
-                  : (() => {
-                      const done = wizardItems.filter(w => missingFor(w.product, drafts[w.key]).length === 0).length;
-                      return done > 0 ? `Continue personalising · ${done} of ${wizardItems.length} done` : 'Personalise & Add to Cart';
-                    })()}
-              </button>
-            </div>
-
-            {/* Mobile trust badges */}
-            <div className="grid grid-cols-3 gap-2 sm:hidden">
-              {[{ icon: Shield, label: 'Secure Pay' }, { icon: Truck, label: 'Free Ship' }, { icon: RefreshCw, label: '7-Day Return' }].map(({ icon: Icon, label }) => (
-                <div key={label} className="bg-white rounded-xl p-2.5 text-center border"><Icon className="h-4 w-4 mx-auto text-yellow-600 mb-1" /><p className="text-xs font-medium text-gray-700">{label}</p></div>
-              ))}
-            </div>
-          </div>
-        </div>
+      {/* Phones: buy bar */}
+      <div className="fixed inset-x-0 bottom-[62px] z-50 flex items-center gap-3 border-t border-gray-100 bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+        <div className="min-w-0 flex-1"><p className="truncate text-xs text-gray-500">{combo.name}</p><p className="font-semibold text-theme-ink">{formatCurrency(finalPrice)}</p></div>
+        <button onClick={handleAddToCart} disabled={needsSelection} className="rounded-full bg-theme-ink px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{customizableItems.length ? 'Personalise' : 'Add to cart'}</button>
       </div>
 
       {showWizard && (

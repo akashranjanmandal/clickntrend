@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import { pool } from '../utils/db';
 import { requireAuth } from '../middleware/auth';
 import { buildUpdate, PRODUCT_FIELDS } from '../utils/sqlUpdate';
+import { activeHighlights } from '../utils/highlights';
 
 const router = express.Router();
 
@@ -41,6 +42,7 @@ function transformProduct(p: any) {
     original_price: p.original_price != null ? parseFloat(p.original_price) : undefined,
     discount_percentage: p.discount_percentage != null ? parseFloat(p.discount_percentage) : undefined,
     customization_price: p.customization_price != null ? parseFloat(p.customization_price) : undefined,
+    badges: activeHighlights(p),
     categories: (p.product_categories || []).map((pc: any) => pc.category),
     colors: (p.product_colors || [])
       .filter((c: any) => c.is_active)

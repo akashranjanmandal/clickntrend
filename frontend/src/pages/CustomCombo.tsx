@@ -412,14 +412,14 @@ const getFilteredProducts = () => {
 
     toast.success(
       <div>
-        <strong className="text-base">🎁 Combo added to cart!</strong>
+        <strong className="text-base">Combo added to cart</strong>
         <p className="text-sm mt-1 font-medium">{finalComboName}</p>
         <p className="text-xs mt-1 text-gray-600">
           {selectedProducts.size} items • {formatCurrency(calculateTotal())}
         </p>
         {comboProducts.some(p => p.customization) && (
-          <p className="text-xs mt-1 text-purple-600">
-            ✨ Includes customized items
+          <p className="text-xs mt-1 text-theme-ink">
+            Includes customised items
           </p>
         )}
       </div>
@@ -455,10 +455,10 @@ const getFilteredProducts = () => {
     <>
       {/* Discount Banner */}
       {totalItems > 0 && (
-        <div className="mb-6 p-4 bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl border border-purple-200">
+        <div className="mb-6 p-4 bg-gradient-to-r from-theme-ink/5 to-theme-accent/5 rounded-xl border border-theme-ink/15">
           <div className="flex items-center gap-2 mb-2">
-            <Percent className="h-5 w-5 text-purple-600" />
-            <span className="font-semibold text-purple-700">Auto Discount Applied!</span>
+            <Percent className="h-5 w-5 text-theme-ink" />
+            <span className="font-semibold text-theme-ink">Auto Discount Applied!</span>
           </div>
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
@@ -533,7 +533,7 @@ const getFilteredProducts = () => {
                           {colorName && (
                             <div className="flex items-center gap-1">
                               {colorCode && <div className="w-3 h-3 rounded-full border border-gray-300" style={{ backgroundColor: colorCode }} />}
-                              <span className="text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">{colorName}</span>
+                              <span className="text-xs bg-theme-ink/5 text-theme-ink px-1.5 py-0.5 rounded">{colorName}</span>
                             </div>
                           )}
                           {sizeName && (
@@ -544,13 +544,13 @@ const getFilteredProducts = () => {
                       {customization && (
                         <div className="flex items-center gap-1 mt-1">
                           {customization.text_lines && customization.text_lines.length > 0 && (
-                            <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">
+                            <span className="text-xs bg-theme-ink/5 text-theme-ink px-2 py-0.5 rounded-full">
                               <Type className="h-3 w-3 inline mr-1" />
                               {customization.text_lines.length} line{customization.text_lines.length > 1 ? 's' : ''}
                             </span>
                           )}
                           {customization.image_urls && customization.image_urls.length > 0 && (
-                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                            <span className="text-xs bg-theme-ink/5 text-theme-ink px-2 py-0.5 rounded-full">
                               <ImageIcon className="h-3 w-3 inline mr-1" />
                               {customization.image_urls.length} image{customization.image_urls.length > 1 ? 's' : ''}
                             </span>
@@ -576,7 +576,7 @@ const getFilteredProducts = () => {
                       {product.is_customizable && (
                         <button
                           onClick={() => editCustomization(product.id)}
-                          className="p-1 hover:bg-white rounded text-blue-600"
+                          className="p-1 hover:bg-white rounded text-theme-ink"
                           title="Edit Customization"
                         >
                           <Type className="h-3 w-3" />
@@ -667,17 +667,8 @@ const getFilteredProducts = () => {
 
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-12">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-center gap-3 mb-4"
-          >
-            <Package className="w-8 h-8 text-premium-gold" />
-            <Sparkles className="w-8 h-8 text-yellow-500" />
-            <Gift className="w-8 h-8 text-purple-600" />
-          </motion.div>
-          <h1 className="text-4xl md:text-5xl font-serif font-bold text-premium-charcoal mb-4">
-            Create Your Custom Combo
+          <h1 className="text-4xl md:text-5xl font-serif font-light text-premium-charcoal mb-4">
+            Build your own combo
           </h1>
           <p className="text-lg md:text-xl text-gray-600">
             Mix and match products to create the perfect gift combination
@@ -783,7 +774,7 @@ const getFilteredProducts = () => {
           <CategoryCard
             key={category.id}
             name={category.name}
-            icon={category.icon || '🎁'}
+            icon={category.icon || ''}
             icon_type={category.icon_type || 'emoji'}
             image_url={category.image_url}
             color={category.color || 'from-premium-gold/20 to-premium-cream'}
@@ -944,7 +935,7 @@ const getFilteredProducts = () => {
                       })()))}
                     </span>
                     {product.is_customizable && (
-                      <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">
+                      <span className="ml-2 text-xs bg-theme-ink/5 text-theme-ink px-2 py-0.5 rounded-full">
                         Customizable
                       </span>
                     )}
@@ -968,7 +959,7 @@ const getFilteredProducts = () => {
                         : 'bg-premium-gold text-white hover:bg-premium-burgundy'
                     }`}
                   >
-                    {isInCombo ? 'Added ✓' : 'Add'}
+                    {isInCombo ? 'Added' : 'Add'}
                   </button>
                 </div>
                 
