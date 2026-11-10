@@ -13,6 +13,18 @@ import ItemUnavailable from '../components/ItemUnavailable';
 import { shareItem, extractId } from '../utils/share';
 import { HighlightBadges, WishlistHeart } from '../components/CardExtras';
 import { BUSINESS } from '../content/business';
+import { useShopConfig } from '../context/ShopConfigContext';
+import { shopLink } from '../content/catalog';
+import { Upload, Type, Hammer } from 'lucide-react';
+
+/** Date after N working days (Mon–Fri) */
+const addWorkingDays = (from: Date, days: number) => {
+  const d = new Date(from);
+  let left = days;
+  while (left > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) left--; }
+  return d;
+};
+const fmtDay = (d: Date) => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Fold-out information section */
 const Fold: React.FC<{ title: string; defaultOpen?: boolean; children: React.ReactNode }> = ({ title, defaultOpen, children }) => {
@@ -35,6 +47,7 @@ const ProductPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { addItem } = useCart();
+  const { occasions: allOccasions, recipients: allRecipients } = useShopConfig();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -428,11 +441,38 @@ const ProductPage: React.FC = () => {
           {currentStock > 0 && currentStock <= 5 && <p className="mt-3 text-xs font-medium text-amber-700">Only {currentStock} left in stock</p>}
 
           <ul className="mt-8 space-y-3 rounded-2xl bg-theme-paper p-5 text-sm text-gray-700">
-            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Free shipping above {formatCurrency(BUSINESS.shipping.freeAbove)} · delivered in {BUSINESS.shipping.days}</li>
+            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" /><span>Order today and it should arrive <strong>{fmtDay(addWorkingDays(new Date(), 3))} – {fmtDay(addWorkingDays(new Date(), 5))}</strong> <span className="text-gray-500">(estimate, {BUSINESS.shipping.days})</span>. Free shipping above {formatCurrency(BUSINESS.shipping.freeAbove)}.</span></li>
             <li className="flex gap-3"><PhoneCall className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Changed your mind? Cancel by phone within 2 hours of ordering</li>
             <li className="flex gap-3"><RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />{product.is_customizable ? 'Made just for you — replaced if it arrives damaged (report within 48 hours)' : 'Easy returns within 7 days of delivery'}</li>
             {product.is_customizable && <li className="flex gap-3"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Preview your personalisation before adding to cart</li>}
           </ul>
+
+          {(() => {
+            const links = [
+              ...(product.occasions || []).map(slug => allOccasions.find(o => o.slug === slug)).filter(Boolean).map(o => ({ to: shopLink.occasion(o!.slug), label: o!.name })),
+              ...(product.recipients || []).map(slug => allRecipients.find(r => r.slug === slug)).filter(Boolean).map(r => ({ to: shopLink.recipient(r!.slug), label: r!.name })),
+            ];
+            return links.length > 0 && (
+              <div className="mt-6">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">Perfect for</p>
+                <div className="flex flex-wrap gap-2">
+                  {links.map(l => <Link key={l.to} to={l.to} className="rounded-full border border-gray-200 px-3.5 py-1.5 text-sm text-gray-700 transition-colors hover:border-theme-ink hover:text-theme-ink">{l.label}</Link>)}
+                </div>
+              </div>
+            );
+          })()}
+
+          {product.is_customizable && (
+            <ol className="mt-6 grid grid-cols-3 gap-3 text-center">
+              {[{ icon: Upload, t: 'Add your photo' }, { icon: Type, t: 'Write your message' }, { icon: Hammer, t: 'We make it for you' }].map(({ icon: Icon, t }, i) => (
+                <li key={t} className="rounded-2xl border border-gray-100 px-2 py-4">
+                  <span className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-theme-accent/10 text-theme-accent-dark"><Icon className="h-4 w-4" /></span>
+                  <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Step {i + 1}</p>
+                  <p className="text-xs text-gray-700">{t}</p>
+                </li>
+              ))}
+            </ol>
+          )}
 
           <div className="mt-6 border-t border-gray-100">
             {product.description && <Fold title="Description" defaultOpen><p className="whitespace-pre-line">{product.description}</p></Fold>}

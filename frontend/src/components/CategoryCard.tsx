@@ -1,7 +1,6 @@
-import { categoryIcon } from '../content/icons';
+import { categoryIcon, iconByName } from '../content/icons';
 import React from 'react';
 import { motion } from 'framer-motion';
-import * as Icons from 'lucide-react';
 import { Share2 } from 'lucide-react';
 
 interface CategoryCardProps {
@@ -38,7 +37,7 @@ const CategoryCard: React.FC<CategoryCardProps> = ({
   })();
 
   // Emoji are never shown: emoji/unknown icons become a line icon matched to the category name
-  const IconComponent = resolvedType === 'image' ? null : ((Icons as any)[icon] || categoryIcon(name));
+  const IconComponent = resolvedType === 'image' ? null : (iconByName(icon) || categoryIcon(name));
 
   // image_url prop takes priority; fall back to icon if it's a real URL
   const iconSrc = resolvedType === 'image'

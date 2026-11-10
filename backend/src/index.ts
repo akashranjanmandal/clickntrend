@@ -2,6 +2,8 @@ import express from 'express';
 import 'dotenv/config';
 import cors from 'cors';
 import helmet from 'helmet';
+import compression from 'compression';
+import { auditAdminWrites } from './utils/audit';
 import { corsOptions, limits, hideServerErrors } from './middleware/security';
 import { uploadErrorHandler } from './utils/uploads';
 import config from './config';
@@ -29,6 +31,7 @@ import genderRoutes from './routes/genders';
 import merchRoutes from './routes/merch';
 import accountRoutes from './routes/account';
 import adminAuthRoutes from './routes/adminAuth';
+import adminInsightsRoutes from './routes/adminInsights';
 // ===== ADMIN ROUTES =====
 import adminRoutes from './routes/admin';
 import adminHeroRoutes from './routes/adminHero';
@@ -48,6 +51,8 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
 }));
+// Smaller responses (JSON compresses by ~85%)
+app.use(compression());
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
@@ -57,6 +62,8 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Server errors never expose internal details to visitors
 app.use(hideServerErrors);
+// Every successful change made by a signed-in admin goes into the activity log
+app.use(auditAdminWrites);
 
 // Rate limits: off unless RATE_LIMIT=on. Turn on only after nginx forwards the visitor's IP
 // (X-Real-IP / X-Forwarded-For), otherwise every visitor shares one limit.
@@ -87,6 +94,7 @@ console.log('✅ /api/products');
 
 app.use('/api/merch', merchRoutes); // home sections, occasions, real purchase counts
 app.use('/api/account', accountRoutes); // customer Google sign-in, addresses, wishlist, orders
+app.use('/api/admin-insights', adminInsightsRoutes); // dashboard numbers, admin search, order counts
 app.use('/api/admin-auth', adminAuthRoutes); // admin password → signed token
 
 app.use('/api/genders', genderRoutes);

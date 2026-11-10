@@ -1,241 +1,68 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Star, Eye, Tag, Gift, Sparkles, ChevronRight, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 import { Combo, ComboProduct } from '../types';
-import { formatCurrency, getImageUrl,getProductImage  } from '../utils/helpers';
-import { useCart } from '../context/CartContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { formatCurrency, getImageUrl, getProductImage } from '../utils/helpers';
 import { HighlightBadges, WishlistHeart } from './CardExtras';
 
-interface ComboCardProps {
-  combo: Combo;
-  onShowMore?: (combo: Combo) => void;
-}
-
-const ComboCard: React.FC<ComboCardProps> = ({ combo, onShowMore }) => {
-  const navigate = useNavigate();
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-  const [cardImageIdx, setCardImageIdx] = useState(0);
-  const autoSlideRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const allImages = [combo.image_url, ...((combo.additional_images || []))].filter(Boolean) as string[];
-
-  // Auto-slide on hover
-  useEffect(() => {
-    if (isHovered && allImages.length > 1) {
-      autoSlideRef.current = setInterval(() => setCardImageIdx(p => (p + 1) % allImages.length), 1800);
-    } else {
-      if (autoSlideRef.current) clearInterval(autoSlideRef.current);
-    }
-    return () => { if (autoSlideRef.current) clearInterval(autoSlideRef.current); };
-  }, [isHovered, allImages.length]);
-  
-  const comboProducts = combo.combo_products || [];
-  
-  const originalPrice = comboProducts.reduce(
-    (sum: number, item: ComboProduct) =>
-      sum + item.product.price * item.quantity,
-    0
-  );
-
-  // Admin-set price is always what the customer pays
-  const finalPrice = combo.discount_price != null ? combo.discount_price : originalPrice;
-  const savings = (combo.discount_price != null && combo.discount_price < originalPrice)
-    ? originalPrice - combo.discount_price
-    : 0;
-  const savingsPercentage = combo.discount_percentage ||
-    (savings > 0 ? Math.round((savings / originalPrice) * 100) : 0);
-
-  const handleShowMore = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onShowMore) {
-      onShowMore(combo);
-    }
-  };
-
-  // Glow effect variants
-  const glowVariants = {
-    hover: {
-      boxShadow: "0 0 20px rgba(255, 215, 0, 0.3), 0 0 40px rgba(255, 215, 0, 0.1)",
-      transition: { duration: 0.3 }
-    }
-  }; 
-
-  const shineVariants = {
-    hover: {
-      x: ["0%", "100%"],
-      transition: { duration: 0.6, ease: "easeInOut" }
-    }
-  };
+/**
+ * Combo card — same frame as the product card, so mixed grids line up.
+ * The overlapping thumbnails show what's inside; price and saving sit below the photo.
+ */
+const ComboCard: React.FC<{ combo: Combo; onShowMore?: (combo: Combo) => void }> = ({ combo }) => {
+  const [hovered, setHovered] = useState(false);
+  const items: ComboProduct[] = combo.combo_products || [];
+  const mrp = items.reduce((sum, it) => sum + (it.product?.price || 0) * (it.quantity || 1), 0);
+  const price = combo.discount_price != null ? Number(combo.discount_price) : mrp;
+  const saving = mrp > price ? mrp - price : 0;
+  const count = items.reduce((n, it) => n + (it.quantity || 1), 0);
+  const images = [combo.image_url, ...(combo.additional_images || [])].filter(Boolean) as string[];
+  const href = `/combo/${combo.id}`;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -5 }}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className="group relative cursor-pointer"
-      onClick={() => navigate(`/combo/${combo.id}`)}
-    >
-      <motion.div 
-        variants={glowVariants}
-        whileHover="hover"
-        className="bg-gradient-to-br from-white via-gray-50 to-white rounded-2xl overflow-hidden border border-premium-gold/10 h-full"
-      >
-        {/* Animated Shine Effect */}
-        <motion.div
-          variants={shineVariants}
-          initial={{ x: "-100%" }}
-          whileHover={{ x: "100%" }}
-          className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent pointer-events-none z-10"
-        />
-        
-        {/* Premium Border Gradient */}
-        <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-premium-gold/20 via-transparent to-premium-gold/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-        
-        <div className="relative">
-          {/* Image Container */}
-          <div className="relative overflow-hidden aspect-[4/3]">
-            {/* Premium Gradient Overlay on Hover */}
-            <motion.div 
-              className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10"
-              initial={false}
-              animate={{ opacity: isHovered ? 1 : 0 }}
-            />
-            
-            {!imageLoaded && (
-              <div className="absolute inset-0 bg-gradient-to-br from-gray-100 to-gray-200 animate-pulse" />
-            )}
-            
-            <motion.img
-              src={getImageUrl(allImages[cardImageIdx] || combo.image_url)}
-              alt={combo.name}
-              className={`w-full h-full object-cover transition-all duration-700 ${
-                imageLoaded ? 'opacity-100' : 'opacity-0'
-              } ${isHovered ? 'scale-110' : 'scale-100'}`}
-              onLoad={() => setImageLoaded(true)}
-              animate={{ scale: isHovered ? 1.1 : 1 }}
-              transition={{ duration: 0.6 }}
-              onError={(e) => { e.currentTarget.src = '/logo.png'; }}
-            />
-            {/* Image nav dots */}
-            {allImages.length > 1 && (
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1 z-20">
-                {allImages.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={(e) => { e.stopPropagation(); setCardImageIdx(i); }}
-                    className={`w-1.5 h-1.5 rounded-full transition-all ${i === cardImageIdx ? 'bg-white scale-125' : 'bg-white/50'}`}
-                  />
-                ))}
-              </div>
-            )}
-            
-            <WishlistHeart kind="combo" id={combo.id} name={combo.name} className="absolute right-3 top-3 z-30" />
-            <HighlightBadges tags={combo.badges} className="absolute left-3 top-3 z-20" />
+    <article onMouseEnter={() => setHovered(true)} className="group/card relative flex h-full flex-col rounded-[22px] bg-white p-2 shadow-[0_1px_0_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.18)] ring-1 ring-black/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-16px_rgba(0,0,0,0.28)]">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-theme-paper">
+        <Link to={href} aria-label={combo.name} className="absolute inset-0 block">
+          {images[0] && <img src={getImageUrl(images[0])} alt={combo.name} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
+          {hovered && images[1] && <img src={getImageUrl(images[1])} alt="" aria-hidden="true" decoding="async"
+            className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover/card:opacity-100" />}
+        </Link>
 
-            {/* Discount Badge with Animation */}
-            {savingsPercentage > 0 && (
-              <motion.div 
-                initial={{ x: 50, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                className="absolute top-14 right-3 z-20"
-              >
-                <div className="relative">
-                  <div className="absolute inset-0 bg-gradient-to-r from-red-500 to-pink-500 rounded-full blur-md opacity-50" />
-                  <div className="relative bg-gradient-to-r from-red-500 to-pink-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg flex items-center gap-1">
-                    <Tag className="h-3 w-3" />
-                    Save {savingsPercentage}%
-                  </div>
-                </div>
-              </motion.div>
-            )}
-            
-          
+        <HighlightBadges tags={combo.badges} className="pointer-events-none absolute left-2.5 top-2.5" max={2} />
+        <WishlistHeart kind="combo" id={combo.id} name={combo.name} className="absolute right-2.5 top-2.5 !h-8 !w-8" />
+
+        {items.length > 0 && (
+          <div className="pointer-events-none absolute bottom-2.5 left-2.5 flex items-center rounded-full bg-white/90 py-1 pl-1 pr-3 shadow-sm backdrop-blur">
+            <span className="flex -space-x-2">
+              {items.slice(0, 3).map((it, i) => (
+                <img key={i} src={getImageUrl(getProductImage(it.product as any))} alt="" loading="lazy" className="h-6 w-6 rounded-full object-cover ring-2 ring-white" />
+              ))}
+            </span>
+            <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider text-theme-ink">{count} items</span>
           </div>
-          
-          {/* Content */}
-          <div className="p-4">
-            <div className="flex items-start justify-between mb-2">
-              <h3 className="font-serif text-sm font-semibold text-premium-charcoal line-clamp-1 flex-1">
-                {combo.name}
-              </h3>
-              <motion.div 
-                whileHover={{ scale: 1.05 }}
-                className="flex items-center space-x-0.5 bg-gradient-to-r from-yellow-50 to-amber-50 px-2 py-0.5 rounded-full ml-2"
-              >
-                <Sparkles className="h-3 w-3 text-premium-gold" />
-                <span className="text-[10px] font-semibold text-gray-700">Combo</span>
-              </motion.div>
-            </div>
-            
-            <p className="text-gray-500 text-xs mb-3 line-clamp-2">
-              {combo.description}
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col px-2.5 pb-2.5 pt-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-400">Gift combo</p>
+        <h3 className="mt-1 line-clamp-2 min-h-[2.5rem] font-serif text-[15px] font-normal leading-tight text-theme-ink md:text-base">
+          <Link to={href} className="after:absolute after:inset-0 after:content-[''] after:rounded-[22px] [&:focus-visible]:outline-none">{combo.name}</Link>
+        </h3>
+
+        <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-lg font-semibold leading-none text-theme-ink">{formatCurrency(price)}</span>
+              {saving > 0 && <span className="text-xs text-gray-400 line-through">{formatCurrency(mrp)}</span>}
             </p>
-
-            {/* Products preview with Animation */}
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="flex items-center gap-2 mb-3"
-            >
-              <div className="flex -space-x-2">
-                {comboProducts.slice(0, 4).map((item, idx) => (
-                  <motion.div
-                    key={idx}
-                    initial={{ opacity: 0, scale: 0 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: idx * 0.05 }}
-                    className="w-8 h-8 rounded-full border-2 border-white bg-gray-200 overflow-hidden shadow-md"
-                    title={`${item.quantity}x ${item.product.name}`}
-                  >
-                    <img
-                      src={getImageUrl(getProductImage(item.product))}
-                      alt={item.product.name}
-                      className="w-full h-full object-cover"
-                      onError={(e) => { e.currentTarget.src = '/logo.png'; }}
-                    />
-                  </motion.div>
-                ))}
-                {comboProducts.length > 4 && (
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="w-8 h-8 rounded-full border-2 border-white bg-gradient-to-r from-premium-gold to-yellow-500 text-white text-xs flex items-center justify-center font-bold shadow-md"
-                  >
-                    +{comboProducts.length - 4}
-                  </motion.div>
-                )}
-              </div>
-              <span className="text-[10px] text-gray-500">
-                {comboProducts.length} premium items
-              </span>
-            </motion.div>
-
-            {/* Price and Show More Button */}
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100">
-              <div>
-                <motion.p 
-                  whileHover={{ scale: 1.05 }}
-                  className="text-base font-bold bg-gradient-to-r from-premium-gold to-yellow-500 bg-clip-text text-transparent"
-                >
-                  {formatCurrency(finalPrice)}
-                </motion.p>
-                {originalPrice !== finalPrice && (
-                  <p className="text-[10px] text-gray-400 line-through">
-                    MRP: {formatCurrency(originalPrice)}
-                  </p>
-                )}
-              </div>
-            
-            </div>
+            {saving > 0 && <p className="mt-1 text-xs font-semibold text-emerald-700">Save {formatCurrency(saving)}</p>}
           </div>
+          <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-theme-ink text-white transition-all duration-300 group-hover/card:bg-theme-accent-dark group-hover/card:rotate-45">
+            <ArrowUpRight className="h-5 w-5" />
+          </span>
         </div>
-      </motion.div>
-    </motion.div>
+      </div>
+    </article>
   );
 };
 

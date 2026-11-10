@@ -73,6 +73,14 @@ router.get('/products', requireAuth, async (req: Request, res: Response) => {
                                                          WHERE pc2.product_id = p.id AND c2.name = ${n})`, category);
     if (status === 'active') conditions.push('p.is_active = true');
     if (status === 'inactive') conditions.push('p.is_active = false');
+    const stock = (req.query.stock as string || '').trim();
+    if (stock === 'out') conditions.push('p.stock_quantity <= 0');
+    if (stock === 'low') conditions.push('p.stock_quantity > 0 AND p.stock_quantity <= 5');
+    if (stock === 'in') conditions.push('p.stock_quantity > 5');
+    const tag = (req.query.tag as string || '').trim().toLowerCase();
+    if (/^[a-z0-9-]{2,40}$/.test(tag)) add(n => `${n} = ANY(p.highlights)`, tag);
+    const productSort: Record<string, string> = { created: 'p.created_at', name: 'p.name', price: 'p.price', stock: 'p.stock_quantity' };
+    const productOrder = `${productSort[String(req.query.sort || '')] || 'p.created_at'} ${req.query.dir === 'asc' ? 'ASC' : 'DESC'}`;
     if (customizable === 'yes') conditions.push('p.is_customizable = true');
     if (customizable === 'no') conditions.push('COALESCE(p.is_customizable, false) = false');
     const searchClause = conditions.map(c => `AND ${c}`).join(' ');
@@ -84,7 +92,7 @@ router.get('/products', requireAuth, async (req: Request, res: Response) => {
         `SELECT p.id, p.name, p.price, p.original_price, p.discount_percentage,
                 p.image_url, p.stock_quantity, p.sku, p.is_customizable,
                 p.is_active, p.has_colors, p.has_sizes, p.gender, p.category,
-                p.social_proof_enabled, p.created_at, p.updated_at,
+                p.social_proof_enabled, p.highlights, p.created_at, p.updated_at,
                 COALESCE(
                   jsonb_agg(DISTINCT jsonb_build_object('category', to_jsonb(cat.*)))
                   FILTER (WHERE cat.id IS NOT NULL), '[]'::jsonb
@@ -94,7 +102,7 @@ router.get('/products', requireAuth, async (req: Request, res: Response) => {
          LEFT JOIN categories cat ON cat.id = pcat.category_id
          WHERE 1=1 ${searchClause}
          GROUP BY p.id
-         ORDER BY p.created_at DESC
+         ORDER BY ${productOrder}
          LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
         params
       ),
@@ -532,6 +540,23 @@ router.get('/orders', requireAuth, async (req: Request, res: Response) => {
       params.push(paymentStatus);
       paramIdx++;
     }
+    const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+    const dateFrom = String(req.query.date_from || ''), dateTo = String(req.query.date_to || '');
+    if (isoDate.test(dateFrom)) {
+      conditions.push(`(created_at AT TIME ZONE 'Asia/Kolkata')::date >= $${paramIdx}::date`);
+      params.push(dateFrom); paramIdx++;
+    }
+    if (isoDate.test(dateTo)) {
+      conditions.push(`(created_at AT TIME ZONE 'Asia/Kolkata')::date <= $${paramIdx}::date`);
+      params.push(dateTo); paramIdx++;
+    }
+    const payMethod = (req.query.payment_method as string || '').trim();
+    if (payMethod === 'cod' || payMethod === 'online') {
+      conditions.push(`payment_method = $${paramIdx}`);
+      params.push(payMethod); paramIdx++;
+    }
+    const sortColumn: Record<string, string> = { created: 'created_at', amount: 'total_amount', status: 'status', customer: 'customer_name', payment: 'payment_status' };
+    const orderBy = `${sortColumn[String(req.query.sort || '')] || 'created_at'} ${req.query.dir === 'asc' ? 'ASC' : 'DESC'}, created_at DESC`;
     const customization = (req.query.customization as string || '').trim();
     if (customization === 'yes' || customization === 'no') {
       const hasCustomization = `EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(items) = 'array' THEN items ELSE '[]'::jsonb END) it
@@ -541,9 +566,20 @@ router.get('/orders', requireAuth, async (req: Request, res: Response) => {
 
     const whereClause = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
+    // The list never carries photos that older orders embedded as raw base64 (some are several MB);
+    // opening an order loads it in full (GET /orders/:id).
     const [dataResult, countResult] = await Promise.all([
       pool.query(
-        `SELECT * FROM orders ${whereClause} ORDER BY created_at DESC LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
+        `SELECT id, custom_order_id, razorpay_order_id, razorpay_payment_id, subtotal, shipping_charge, cod_charge, coupon_code,
+                coupon_discount, total_amount, grand_total, customer_name, customer_email, customer_phone, customer_alt_phone,
+                special_requests, shipping_address, shipping_city, shipping_state, shipping_pincode, shipping_country,
+                payment_method, status, payment_status, paid_at, refund_data, refunded_at, tracking_number, customer_id,
+                created_at, updated_at,
+                (pg_column_size(items) > 100000) AS items_trimmed,
+                CASE WHEN pg_column_size(items) > 100000
+                     THEN regexp_replace(items::text, 'data:[a-zA-Z0-9/+.-]+;base64,[A-Za-z0-9+/=]+', '', 'g')::jsonb
+                     ELSE items END AS items
+         FROM orders ${whereClause} ORDER BY ${orderBy} LIMIT $${paramIdx} OFFSET $${paramIdx + 1}`,
         [...params, limit, offset]
       ),
       pool.query(`SELECT COUNT(*) FROM orders ${whereClause}`, params),
@@ -557,6 +593,7 @@ router.get('/orders', requireAuth, async (req: Request, res: Response) => {
 
 router.get('/orders/:id', requireAuth, async (req: Request, res: Response) => {
   try {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) return res.status(404).json({ error: 'Order not found' });
     const result = await pool.query('SELECT * FROM orders WHERE id = $1', [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'Order not found' });
     res.json(transformOrder(result.rows[0]));

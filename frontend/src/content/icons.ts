@@ -19,3 +19,11 @@ const CATEGORY: [RegExp, LucideIcon][] = [
   [/tote|bag/i, ShoppingBag], [/frame|photo/i, Camera], [/combo|hamper/i, Package],
 ];
 export const categoryIcon = (name: string): LucideIcon => CATEGORY.find(([re]) => re.test(name))?.[1] || Gift;
+
+/** An icon chosen by name in the admin (e.g. "Gift", "heart-handshake"), from the shop's own icon set */
+export const iconByName = (name?: string | null): LucideIcon | null => {
+  if (!name) return null;
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z]/g, '');
+  const hit = Object.entries(ICONS).find(([k]) => norm(k) === norm(name));
+  return hit ? hit[1] : null;
+};

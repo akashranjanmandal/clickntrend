@@ -3,6 +3,7 @@ import { pool } from '../utils/db';
 import { requireAuth } from '../middleware/auth';
 import { buildUpdate, PRODUCT_FIELDS } from '../utils/sqlUpdate';
 import { activeHighlights } from '../utils/highlights';
+import { withStats } from '../utils/productStats';
 
 const router = express.Router();
 
@@ -83,7 +84,7 @@ router.get('/', async (req, res) => {
        GROUP BY p.id
        ORDER BY p.created_at DESC`
     );
-    res.json(result.rows.map(transformProduct));
+    res.json(await withStats(result.rows.map(transformProduct)));
   } catch (error: any) {
     console.error('Error fetching products:', error);
     res.status(500).json({ error: error.message });
@@ -127,10 +128,10 @@ router.get('/search', async (req, res) => {
       [`%${term}%`]
     );
 
-    res.json(result.rows.map((p: any) => ({
+    res.json(await withStats(result.rows.map((p: any) => ({
       ...transformProduct(p),
       category: p.product_categories?.[0]?.category?.name || p.category || '',
-    })));
+    }))));
   } catch (error: any) {
     console.error('Error searching products:', error);
     res.status(500).json({ error: error.message });
@@ -207,7 +208,7 @@ router.get('/category/:categoryId', async (req, res) => {
        ORDER BY p.created_at DESC`,
       [categoryId]
     );
-    res.json(result.rows.map(transformProduct));
+    res.json(await withStats(result.rows.map(transformProduct)));
   } catch (error: any) {
     console.error('Error fetching products by category:', error);
     res.status(500).json({ error: error.message });
@@ -349,7 +350,7 @@ router.get('/gender/:gender', async (req, res) => {
        ORDER BY p.created_at DESC`,
       [gender]
     );
-    res.json(result.rows.map(transformProduct));
+    res.json(await withStats(result.rows.map(transformProduct)));
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

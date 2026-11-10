@@ -22,6 +22,10 @@ import ShopSetup from './ShopSetup';
 import MerchManager from './MerchManager';
 import CustomerManager from './CustomerManager';
 import TagEditor from './TagEditor';
+import AdminAccounts from './AdminAccounts';
+import DashboardOverview from './DashboardOverview';
+import AdminNav, { AdminTab } from './AdminNav';
+import { SearchPick } from './AdminSearch';
 import CouponManager from './CouponManager';
 import { useApi } from '../../hooks/useApi';
 import { apiFetch } from '../../utils/api';
@@ -50,7 +54,7 @@ const AdminPanel: React.FC = () => {
   const [combos, setCombos] = useState<Combo[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'combos' | 'coupons' | 'categories' | 'genders' | 'hero' | 'reviews' | 'popups' | 'logo' | 'storage' | 'settings' | 'theme' | 'shopsetup' | 'merch' | 'customers'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'combos' | 'coupons' | 'categories' | 'genders' | 'hero' | 'reviews' | 'popups' | 'logo' | 'storage' | 'settings' | 'theme' | 'shopsetup' | 'merch' | 'customers' | 'admins'>('dashboard');
   const [showProductUpload, setShowProductUpload] = useState(false);
   const [tagging, setTagging] = useState<{ kind: 'product' | 'combo'; id: string; name: string } | null>(null);
   const [showComboManager, setShowComboManager] = useState(false);
@@ -76,6 +80,8 @@ const AdminPanel: React.FC = () => {
   const [productCategoryFilter, setProductCategoryFilter] = useState<string>('all');
   const [productGenderFilter, setProductGenderFilter] = useState<string>('all');
   const [productCustomizableFilter, setProductCustomizableFilter] = useState<string>('all');
+  const [productStockFilter, setProductStockFilter] = useState<string>('all');
+  const [productSort, setProductSort] = useState<string>('created:desc');
   const [productStatusFilter, setProductStatusFilter] = useState<string>('all');
   
   // Combo filter states
@@ -89,6 +95,14 @@ const AdminPanel: React.FC = () => {
   const [orderSortDirection, setOrderSortDirection] = useState<'asc' | 'desc'>('desc');
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   const [paginatedOrders, setPaginatedOrders] = useState<Order[]>([]);
+  // Extra order filters (all applied by the server): date range and COD / online
+  const [orderDateFrom, setOrderDateFrom] = useState('');
+  const [orderDateTo, setOrderDateTo] = useState('');
+  const [orderMethodFilter, setOrderMethodFilter] = useState<'all' | 'cod' | 'online'>('all');
+  const [orderCounts, setOrderCounts] = useState<Record<string, number>>({});
+  // The latest values, readable from fetchOrderPage no matter when it was called
+  const orderExtraRef = React.useRef({ from: '', to: '', method: 'all', sort: 'date', dir: 'desc' });
+  orderExtraRef.current = { from: orderDateFrom, to: orderDateTo, method: orderMethodFilter, sort: orderSortField, dir: orderSortDirection };
 
   // Server-side pagination - products
   const [productPage, setProductPage] = useState(1);
@@ -140,7 +154,7 @@ const AdminPanel: React.FC = () => {
   useEffect(() => {
     if (!productFiltersMounted.current) { productFiltersMounted.current = true; return; }
     fetchProductPage(1, searchQuery);
-  }, [productGenderFilter, productCategoryFilter, productStatusFilter, productCustomizableFilter]);
+  }, [productGenderFilter, productCategoryFilter, productStatusFilter, productCustomizableFilter, productStockFilter, productSort]);
 
   // Gender & category filter options come from the database, not just the current page
   const [productFilterOptions, setProductFilterOptions] = useState<{ genders: { value: string; label: string }[]; categories: { value: string; label: string }[] }>({ genders: [], categories: [] });
@@ -156,10 +170,54 @@ const AdminPanel: React.FC = () => {
     });
   }, []);
 
-  // When any order filter changes, refetch orders from server
+  // When any order filter changes, refetch orders from server (not on first load: the dashboard already loads them)
+  const orderFiltersMounted = React.useRef(false);
   useEffect(() => {
+    if (!orderFiltersMounted.current) { orderFiltersMounted.current = true; return; }
     fetchOrderPage(1, searchQuery, orderStatusFilter, orderPaymentFilter, orderCustomizationFilter);
-  }, [orderStatusFilter, orderPaymentFilter, orderCustomizationFilter]);
+  }, [orderStatusFilter, orderPaymentFilter, orderCustomizationFilter, orderDateFrom, orderDateTo, orderMethodFilter, orderSortField, orderSortDirection]);
+
+  // Number of orders per status (for the chips), following the search, dates and payment method
+  useEffect(() => {
+    if (activeTab !== 'orders') return;
+    const params = new URLSearchParams();
+    if (searchQuery) params.set('search', searchQuery);
+    if (orderDateFrom) params.set('date_from', orderDateFrom);
+    if (orderDateTo) params.set('date_to', orderDateTo);
+    if (orderMethodFilter !== 'all') params.set('payment_method', orderMethodFilter);
+    const id = setTimeout(() => {
+      fetchWithAuth(`/api/admin-insights/order-counts?${params}`).then(setOrderCounts).catch(() => {});
+    }, 250);
+    return () => clearTimeout(id);
+  }, [activeTab, searchQuery, orderDateFrom, orderDateTo, orderMethodFilter, orders]);
+
+  const [dashboardRefresh, setDashboardRefresh] = useState(0);
+  const adminInfo = (() => { try { return JSON.parse(localStorage.getItem('admin_info') || 'null'); } catch { return null; } })();
+
+  // Choosing a result in the admin-wide search jumps to the right screen
+  const onSearchPick = (pick: SearchPick) => {
+    if (pick.kind === 'order') {
+      fetchWithAuth(`/api/admin/orders/${pick.id}`).then((o: Order) => { setActiveTab('orders'); openOrder(o); }).catch(() => toast.error('Could not open the order'));
+    } else if (pick.kind === 'product') {
+      handleEditProduct({ id: pick.id } as Product);
+    } else if (pick.kind === 'combo') {
+      setSearchQuery(pick.label); setActiveTab('combos');
+    } else if (pick.kind === 'customer') {
+      setActiveTab('customers');
+    } else {
+      setActiveTab('coupons');
+    }
+  };
+
+  // Opening an order shows it at once, then loads the full copy (the list leaves out very large photos)
+  const openOrder = (order: Order) => {
+    setSelectedOrder(order);
+    setTrackingInput(order.tracking_number || '');
+    setShowInvoice(false);
+    if ((order as any).items_trimmed) {
+      fetchWithAuth(`/api/admin/orders/${order.id}`).then((full: Order) => setSelectedOrder(prev => (prev && prev.id === full.id ? full : prev))).catch(() => {});
+    }
+  };
 
   // When tab changes, ensure data is loaded
   useEffect(() => {
@@ -254,6 +312,12 @@ const fetchOrderPage = async (
     if (status && status !== 'all') params.set('status', status);
     if (payment && payment !== 'all') params.set('payment_status', payment);
     if (customization && customization !== 'all') params.set('customization', customization);
+    const x = orderExtraRef.current;
+    if (x.from) params.set('date_from', x.from);
+    if (x.to) params.set('date_to', x.to);
+    if (x.method !== 'all') params.set('payment_method', x.method);
+    const sortKey: Record<string, string> = { date: 'created', amount: 'amount', status: 'status', name: 'customer', payment: 'payment' };
+    if (sortKey[x.sort]) { params.set('sort', sortKey[x.sort]); params.set('dir', x.dir); }
     const resp = await fetchWithAuth(`/api/admin/orders?${params}`);
     const data: Order[] = resp.data || resp;
     const total: number = resp.total ?? data.length;
@@ -273,6 +337,9 @@ const fetchProductPage = async (
     category: productCategoryFilter,
     status: productStatusFilter,
     customizable: productCustomizableFilter,
+    stock: productStockFilter,
+    sort: productSort.split(':')[0],
+    dir: productSort.split(':')[1],
   },
 ) => {
   try {
@@ -471,6 +538,7 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
+    localStorage.removeItem('admin_info');
     window.location.href = '/admin';
   };
 
@@ -580,6 +648,9 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
     setOrderStatusFilter('all');
     setOrderPaymentFilter('all');
     setOrderCustomizationFilter('all');
+    setOrderMethodFilter('all');
+    setOrderDateFrom('');
+    setOrderDateTo('');
     setSearchQuery('');
     fetchOrderPage(1, '', 'all', 'all', 'all');
   };
@@ -589,8 +660,9 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
     setProductGenderFilter('all');
     setProductCustomizableFilter('all');
     setProductStatusFilter('all');
+    setProductStockFilter('all');
     setSearchQuery('');
-    fetchProductPage(1, '', {});
+    fetchProductPage(1, '', { sort: productSort.split(':')[0], dir: productSort.split(':')[1] });
   };
 
   const clearComboFilters = () => {
@@ -707,444 +779,34 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm border-b">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-3">
-                <Shield className="h-8 w-8 text-premium-gold" />
-                <div>
-                  <h1 className="text-2xl font-serif font-bold">Admin Dashboard</h1>
-                  <p className="text-sm text-gray-600">Premium Gift Shop Management</p>
-                </div>
-              </div>
-              <div className="hidden md:flex items-center space-x-1 ml-8">
-                {/* Dashboard - always visible */}
-                <button
-                  onClick={() => setActiveTab('dashboard')}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
-                    activeTab === 'dashboard'
-                      ? 'bg-premium-gold text-white'
-                      : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  <BarChart3 className="h-4 w-4" />
-                  <span>Dashboard</span>
-                </button>
+      <AdminNav
+        active={activeTab as AdminTab}
+        onTab={(t) => setActiveTab(t as any)}
+        admin={adminInfo}
+        pendingOrders={orderCounts.pending}
+        onLogout={handleLogout}
+        onRefresh={() => { fetchDashboardData(); setDashboardRefresh(n => n + 1); }}
+        onSearchPick={onSearchPick}
+      />
 
-                {/* Orders - always visible */}
-                <button
-                  onClick={() => setActiveTab('orders')}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
-                    activeTab === 'orders'
-                      ? 'bg-premium-gold text-white'
-                      : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  <Package className="h-4 w-4" />
-                  <span>Orders</span>
-                </button>
-
-                {/* Products Dropdown */}
-                <div className="relative group">
-                  <button
-                    className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
-                      ['products', 'combos', 'categories', 'genders'].includes(activeTab)
-                        ? 'bg-premium-gold text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    <ShoppingBag className="h-4 w-4" />
-                    <span>Products</span>
-                    <ChevronDown className="h-4 w-4" />
-                  </button>
-                  
-                  <div className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl border py-2 min-w-[180px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
-                    <button
-                      onClick={() => setActiveTab('products')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'products' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <ShoppingBag className="h-4 w-4" />
-                      <span>Products</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('combos')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'combos' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Package className="h-4 w-4" />
-                      <span>Combos</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('categories')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'categories' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Tag className="h-4 w-4" />
-                      <span>Categories</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('genders')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'genders' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Users className="h-4 w-4" />
-                      <span>Genders</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Marketing Dropdown */}
-                <div className="relative group">
-                  <button
-                    className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
-                      ['coupons', 'reviews', 'hero', 'popups', 'logo', 'storage', 'settings'].includes(activeTab)
-                        ? 'bg-premium-gold text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    <Gift className="h-4 w-4" />
-                    <span>Marketing</span>
-                    <ChevronDown className="h-4 w-4" />
-                  </button>
-                  
-                  <div className="absolute top-full left-0 mt-1 bg-white rounded-lg shadow-xl border py-2 min-w-[180px] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
-                    <button
-                      onClick={() => setActiveTab('coupons')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'coupons' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Tag className="h-4 w-4" />
-                      <span>Coupons</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('reviews')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'reviews' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Star className="h-4 w-4" />
-                      <span>Reviews</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('hero')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'hero' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Video className="h-4 w-4" />
-                      <span>Hero</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('popups')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'popups' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <Gift className="h-4 w-4" />
-                      <span>Popups</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('logo')}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2 ${
-                        activeTab === 'logo' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      <ImageIcon className="h-4 w-4" />
-                      <span>Logo</span>
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('theme')}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
-                        activeTab === 'theme' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      Festival theme
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('shopsetup')}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
-                        activeTab === 'shopsetup' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      Shop setup
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('merch')}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
-                        activeTab === 'merch' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      Tag products
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('customers')}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
-                        activeTab === 'customers' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      Customers
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('storage')}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
-                        activeTab === 'storage' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      Cloud Storage
-                    </button>
-                    <button
-                      onClick={() => setActiveTab('settings')}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-colors flex items-center gap-3 ${
-                        activeTab === 'settings' ? 'bg-premium-cream text-premium-gold' : ''
-                      }`}
-                    >
-                      Settings
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={fetchDashboardData}
-                className="p-2 hover:bg-gray-100 rounded-lg"
-                title="Refresh Data"
-              >
-                <RefreshCw className="h-5 w-5" />
-              </button>
-              <button
-                onClick={handleLogout}
-                className="flex items-center space-x-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg"
-              >
-                <LogOut className="h-5 w-5" />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="md:hidden mt-4 overflow-x-auto">
-            <div className="flex space-x-2">
-              {['dashboard', 'orders', 'products', 'combos', 'coupons', 'categories', 'genders', 'reviews', 'hero', 'popups', 'logo', 'storage', 'settings'].map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab as any)}
-                  className={`px-3 py-2 rounded-lg text-sm whitespace-nowrap ${
-                    activeTab === tab
-                      ? 'bg-premium-gold text-white'
-                      : 'bg-gray-100 text-gray-600'
-                  }`}
-                >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="container mx-auto px-4 py-8">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 lg:py-8 lg:pl-[17rem] lg:pr-8">
         {activeTab === 'dashboard' && (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <div className="bg-white rounded-xl p-6 shadow border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600">Total Revenue</p>
-                    <p className="text-3xl font-bold mt-2">{formatCurrency(stats.totalRevenue)}</p>
-                  </div>
-                  <div className="p-3 bg-green-50 rounded-lg">
-                    <DollarSign className="h-6 w-6 text-green-600" />
-                  </div>
-                </div>
-                <div className="mt-4 text-sm text-green-600">
-                  +{Math.round((stats.thisMonthRevenue / (stats.totalRevenue - stats.thisMonthRevenue)) * 100)}% from last month
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-6 shadow border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600">Total Orders</p>
-                    <p className="text-3xl font-bold mt-2">{stats.totalOrders}</p>
-                  </div>
-                  <div className="p-3 bg-blue-50 rounded-lg">
-                    <Package className="h-6 w-6 text-blue-600" />
-                  </div>
-                </div>
-                <div className="mt-4">
-                  <span className={`px-2 py-1 rounded text-xs font-medium ${stats.pendingOrders > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
-                    {stats.pendingOrders} pending
-                  </span>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-6 shadow border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600">Products</p>
-                    <p className="text-3xl font-bold mt-2">{stats.totalProducts}</p>
-                  </div>
-                  <div className="p-3 bg-purple-50 rounded-lg">
-                    <ShoppingBag className="h-6 w-6 text-purple-600" />
-                  </div>
-                </div>
-                <div className="mt-4">
-                  <button
-                    onClick={() => setShowProductUpload(true)}
-                    className="text-sm text-premium-gold hover:text-premium-burgundy font-medium"
-                  >
-                    + Add Product
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-xl p-6 shadow border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600">Avg. Order Value</p>
-                    <p className="text-3xl font-bold mt-2">{formatCurrency(stats.averageOrderValue)}</p>
-                  </div>
-                  <div className="p-3 bg-orange-50 rounded-lg">
-                    <TrendingUp className="h-6 w-6 text-orange-600" />
-                  </div>
-                </div>
-                <div className="mt-4 text-sm text-gray-600">
-                  This month: {formatCurrency(stats.thisMonthRevenue)}
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl shadow border border-gray-100 p-6 mb-8">
-              <h2 className="text-xl font-semibold mb-6">Quick Actions</h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <button
-                  onClick={() => setShowProductUpload(true)}
-                  className="p-4 border rounded-lg hover:border-premium-gold hover:bg-premium-cream transition-colors text-center"
-                >
-                  <Plus className="h-8 w-8 text-premium-gold mx-auto mb-2" />
-                  <span className="font-medium">Add Product</span>
-                </button>
-                <button
-                  onClick={() => setShowComboManager(true)}
-                  className="p-4 border rounded-lg hover:border-premium-gold hover:bg-premium-cream transition-colors text-center"
-                >
-                  <Package className="h-8 w-8 text-premium-gold mx-auto mb-2" />
-                  <span className="font-medium">Create Combo</span>
-                </button>
-                <button
-                  onClick={exportOrdersCSV}
-                  className="p-4 border rounded-lg hover:border-premium-gold hover:bg-premium-cream transition-colors text-center"
-                >
-                  <Download className="h-8 w-8 text-premium-gold mx-auto mb-2" />
-                  <span className="font-medium">Export Data</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab('orders')}
-                  className="p-4 border rounded-lg hover:border-premium-gold hover:bg-premium-cream transition-colors text-center"
-                >
-                  <Eye className="h-8 w-8 text-premium-gold mx-auto mb-2" />
-                  <span className="font-medium">View Orders</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl shadow border border-gray-100 overflow-hidden">
-              <div className="px-6 py-4 border-b flex items-center justify-between">
-                <h2 className="text-xl font-semibold">Recent Orders</h2>
-                <button
-                  onClick={() => setActiveTab('orders')}
-                  className="text-premium-gold hover:text-premium-burgundy font-medium"
-                >
-                  View All →
-                </button>
-              </div>
-              
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="text-left p-4">Order ID</th>
-                      <th className="text-left p-4">Customer</th>
-                      <th className="text-left p-4">Amount</th>
-                      <th className="text-left p-4">Status</th>
-                      <th className="text-left p-4">Customization</th>
-                      <th className="text-left p-4">Date</th>
-                      <th className="text-left p-4">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.slice(0, 5).map((order) => {
-                      const hasCustomization = Array.isArray(order.items) 
-                        ? order.items.some((item: any) => item.customization)
-                        : false;
-                      
-                      return (
-                        <tr key={order.id} className="border-b hover:bg-gray-50">
-                          <td className="p-4">
-                            <div className="font-mono text-sm font-medium">
-                              {order.custom_order_id || order.id.slice(0, 8)}
-                              {order.custom_order_id && (
-                                <span className="ml-2 text-xs text-gray-500">({order.id.slice(0, 8)}...)</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-4">
-                            <div>
-                              <p className="font-medium">{order.customer_name}</p>
-                              <p className="text-sm text-gray-600">{order.customer_email}</p>
-                            </div>
-                          </td>
-                          <td className="p-4 font-semibold">
-                            {formatCurrency(order.total_amount)}
-                          </td>
-                          <td className="p-4">
-                            <span className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(order.status)}`}>
-                              {order.status.toUpperCase()}
-                            </span>
-                          </td>
-                          <td className="p-4">
-                            {hasCustomization ? (
-                              <span className="px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-xs font-medium">
-                                Yes
-                              </span>
-                            ) : (
-                              <span className="text-gray-400 text-xs">No</span>
-                            )}
-                          </td>
-                          <td className="p-4 text-sm text-gray-600">
-                            {new Date(order.created_at).toLocaleDateString()}
-                          </td>
-                          <td className="p-4">
-                            <button
-                              onClick={() => { setSelectedOrder(order); setTrackingInput(order.tracking_number || ''); setShowInvoice(false); }}
-                              className="text-blue-600 hover:text-blue-800 font-medium"
-                            >
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
+          <DashboardOverview
+            refreshKey={dashboardRefresh}
+            onOrders={(status) => { setOrderStatusFilter(status || 'all'); setActiveTab('orders'); }}
+            onOpenOrder={(id) => fetchWithAuth(`/api/admin/orders/${id}`).then((o: Order) => { setActiveTab('orders'); openOrder(o); }).catch(() => toast.error('Could not open the order'))}
+            onLowStock={() => { setProductStockFilter('low'); setActiveTab('products'); }}
+            onCustomers={() => setActiveTab('customers')}
+            onAddProduct={() => setShowProductUpload(true)}
+            onCreateCombo={() => setShowComboManager(true)}
+          />
         )}
 
         {activeTab === 'orders' && (
           <div className="bg-white rounded-xl shadow border border-gray-100 overflow-hidden">
             <div className="px-6 py-4 border-b space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <h2 className="text-xl font-semibold">All Orders ({filteredOrders.length})</h2>
+                <h2 className="text-xl font-semibold">Orders <span className="text-gray-400">({orderTotal})</span></h2>
                 <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4">
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -1166,23 +828,36 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                 </div>
               </div>
               
+              {/* Status chips with live counts */}
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Order status">
+                {[['all', 'All'], ['pending', 'Pending'], ['processing', 'Processing'], ['paid', 'Paid'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled']].map(([value, label]) => {
+                  const on = orderStatusFilter === value;
+                  return (
+                    <button key={value} role="tab" aria-selected={on} onClick={() => setOrderStatusFilter(value)}
+                      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+                      {label}
+                      <span className={`rounded-full px-1.5 text-xs ${on ? 'bg-white/20' : 'bg-gray-100 text-gray-600'}`}>{orderCounts[value] ?? 0}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Filter Row */}
               <div className="flex flex-wrap items-center gap-3 pt-2">
+                <label className="flex items-center gap-2 text-sm text-gray-600">From
+                  <input type="date" value={orderDateFrom} max={orderDateTo || undefined} onChange={e => setOrderDateFrom(e.target.value)} className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm" />
+                </label>
+                <label className="flex items-center gap-2 text-sm text-gray-600">To
+                  <input type="date" value={orderDateTo} min={orderDateFrom || undefined} onChange={e => setOrderDateTo(e.target.value)} className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-sm" />
+                </label>
                 <FilterDropdown
-                  label="Status"
-                  value={orderStatusFilter}
-                  onChange={setOrderStatusFilter}
-                  icon={<Package className="h-4 w-4 text-gray-400" />}
-                  options={[
-                    { value: 'pending', label: 'Pending' },
-                    { value: 'processing', label: 'Processing' },
-                    { value: 'paid', label: 'Paid' },
-                    { value: 'shipped', label: 'Shipped' },
-                    { value: 'delivered', label: 'Delivered' },
-                    { value: 'cancelled', label: 'Cancelled' },
-                  ]}
+                  label="Method"
+                  value={orderMethodFilter}
+                  onChange={(v: string) => setOrderMethodFilter(v as 'all' | 'cod' | 'online')}
+                  icon={<CreditCard className="h-4 w-4 text-gray-400" />}
+                  options={[{ value: 'cod', label: 'Cash on Delivery' }, { value: 'online', label: 'Paid online' }]}
                 />
-                
+
                 <FilterDropdown
                   label="Payment"
                   value={orderPaymentFilter}
@@ -1206,7 +881,7 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                   ]}
                 />
                 
-                {(orderStatusFilter !== 'all' || orderPaymentFilter !== 'all' || orderCustomizationFilter !== 'all' || searchQuery) && (
+                {(orderStatusFilter !== 'all' || orderPaymentFilter !== 'all' || orderCustomizationFilter !== 'all' || orderMethodFilter !== 'all' || orderDateFrom || orderDateTo || searchQuery) && (
                   <button
                     onClick={clearOrderFilters}
                     className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -1464,7 +1139,7 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
                             <td className="p-4">
                               <div className="flex space-x-2">
                                 <button
-                                  onClick={() => { setSelectedOrder(order); setTrackingInput(order.tracking_number || ''); setShowInvoice(false); }}
+                                  onClick={() => openOrder(order)}
                                   className="px-3 py-1 bg-blue-100 text-blue-700 rounded text-sm hover:bg-blue-200 transition-colors"
                                 >
                                   View
@@ -1565,7 +1240,32 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
           ]}
         />
         
-        {(productCategoryFilter !== 'all' || productGenderFilter !== 'all' || productCustomizableFilter !== 'all' || productStatusFilter !== 'all' || searchQuery) && (
+        <FilterDropdown
+          label="Stock"
+          value={productStockFilter}
+          onChange={setProductStockFilter}
+          icon={<Package className="h-4 w-4 text-gray-400" />}
+          options={[
+            { value: 'out', label: 'Out of stock' },
+            { value: 'low', label: 'Low (5 or fewer)' },
+            { value: 'in', label: 'In stock' },
+          ]}
+        />
+
+        <label className="flex items-center gap-2 text-sm text-gray-600">Sort
+          <select value={productSort} onChange={e => setProductSort(e.target.value)} className="rounded-lg border border-gray-200 px-2.5 py-2 text-sm">
+            <option value="created:desc">Newest first</option>
+            <option value="created:asc">Oldest first</option>
+            <option value="name:asc">Name A–Z</option>
+            <option value="name:desc">Name Z–A</option>
+            <option value="price:asc">Price: low to high</option>
+            <option value="price:desc">Price: high to low</option>
+            <option value="stock:asc">Stock: lowest first</option>
+            <option value="stock:desc">Stock: highest first</option>
+          </select>
+        </label>
+
+        {(productCategoryFilter !== 'all' || productGenderFilter !== 'all' || productCustomizableFilter !== 'all' || productStatusFilter !== 'all' || productStockFilter !== 'all' || searchQuery) && (
           <button
             onClick={clearProductFilters}
             className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -2204,6 +1904,7 @@ const updatePaymentStatus = async (orderId: string, paymentStatus: string) => {
         {activeTab === 'shopsetup' && <ShopSetup />}
         {activeTab === 'merch' && <MerchManager />}
         {activeTab === 'customers' && <CustomerManager />}
+        {activeTab === 'admins' && <AdminAccounts />}
         {tagging && <TagEditor {...tagging} onClose={() => setTagging(null)} />}
       </div>
 

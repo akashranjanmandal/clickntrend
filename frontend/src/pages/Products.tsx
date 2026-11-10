@@ -71,7 +71,7 @@ const Products: React.FC = () => {
     }).finally(() => setLoading(false));
   }, []);
 
-  const band = price_bands[Number(f.price)] || null;
+  const band = f.price !== '' && Number.isInteger(Number(f.price)) ? price_bands[Number(f.price)] || null : null;
   const occasion = occasions.find(o => o.slug === f.occasion);
   const recipient = recipients.find(r => r.slug === f.for);
   const tag = highlights.find(h => h.slug === f.tag);

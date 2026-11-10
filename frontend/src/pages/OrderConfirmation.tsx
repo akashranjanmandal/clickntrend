@@ -23,8 +23,6 @@ import {
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
 import { formatCurrency } from '../utils/helpers'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import { useSeo } from '../utils/seo';
 import { useCart } from '../context/CartContext';
 import { readPendingPayment, clearPendingPayment, verifyCashfreePayment } from '../utils/cashfree';
@@ -139,8 +137,10 @@ export default function OrderConfirmation() {
     return parts.length > 0 ? ` - ${parts.join(', ')}` : ''
   }
 
-  const generatePDF = () => {
+  const generatePDF = async () => {
     if (!order) return
+    // The PDF library is big, so it is only fetched when someone asks for the invoice
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
 
     const doc = new jsPDF()
     const displayOrderId = getDisplayOrderId()

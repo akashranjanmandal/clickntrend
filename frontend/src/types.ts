@@ -4,6 +4,10 @@ export interface Product {
   badges?: string[];
   occasions?: string[];
   recipients?: string[];
+  /** Approved-review average and count, and real orders in the last 7 days (sent with the product list) */
+  rating?: number | null;
+  review_count?: number;
+  week_buyers?: number;
   name: string;
   description: string;
   price: number;

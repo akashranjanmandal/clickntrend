@@ -38,6 +38,7 @@ function useCountdown(end?: string) {
 export default function Popup() {
   const [popup, setPopup] = useState<PopupConfig | null>(null);
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false); // once per page visit, even when the admin chose "always"
   const location = useLocation();
   const hidden = HIDE_ON.some(p => location.pathname.startsWith(p));
   const left = useCountdown(popup?.timer_enabled ? popup.end_date : undefined);
@@ -48,14 +49,14 @@ export default function Popup() {
 
   // Show after 8 seconds or once the visitor has scrolled a bit — whichever comes first
   useEffect(() => {
-    if (!popup || hidden || open) return;
-    const show = () => { setOpen(true); markSeen(popup); publicFetch('/api/popups/track-view', { method: 'POST', body: JSON.stringify({ popup_id: popup.id, session_id: sessionId() }) }).catch(() => {}); cleanup(); };
+    if (!popup || hidden || open || shown) return;
+    const show = () => { setOpen(true); setShown(true); markSeen(popup); publicFetch('/api/popups/track-view', { method: 'POST', body: JSON.stringify({ popup_id: popup.id, session_id: sessionId() }) }).catch(() => {}); cleanup(); };
     const onScroll = () => { if (window.scrollY > window.innerHeight * 0.8) show(); };
     const timer = window.setTimeout(show, 8000);
     window.addEventListener('scroll', onScroll, { passive: true });
     const cleanup = () => { window.clearTimeout(timer); window.removeEventListener('scroll', onScroll); };
     return cleanup;
-  }, [popup, hidden, open]);
+  }, [popup, hidden, open, shown]);
 
   if (!popup) return null;
   const close = () => setOpen(false);

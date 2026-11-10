@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { CartProvider } from './context/CartContext';
 import { MotionConfig } from 'framer-motion';
@@ -9,7 +9,8 @@ import Products from './pages/Products';
 import Combos from './pages/Combos';
 import CustomCombo from './pages/CustomCombo';
 import Checkout from './pages/Checkout';
-import AdminLogin from './pages/AdminLogin';
+// The admin panel is large and only admins need it, so it loads on demand
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 import NotFound from './pages/NotFound';
 import About from './pages/info/About';
 import Contact from './pages/info/Contact';
@@ -80,7 +81,7 @@ function App() {
           </Route>
           
           {/* Admin route without Layout */}
-          <Route path="/admin" element={<AdminLogin />} />
+          <Route path="/admin" element={<Suspense fallback={<div className="flex min-h-screen items-center justify-center text-sm text-gray-500">Loading…</div>}><AdminLogin /></Suspense>} />
         </Routes>
       </CartProvider>
       </WishlistProvider>
