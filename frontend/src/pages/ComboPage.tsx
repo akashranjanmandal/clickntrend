@@ -12,11 +12,13 @@ import toast from 'react-hot-toast';
 import { shareItem, extractId } from '../utils/share';
 import { HighlightBadges, WishlistHeart } from '../components/CardExtras';
 import { BUSINESS } from '../content/business';
+import { useShipping } from '../context/ShopConfigContext';
 
 const ComboPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { addItem } = useCart();
+  const shippingRules = useShipping();
 
   const [combo, setCombo] = useState<Combo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -271,7 +273,7 @@ const ComboPage: React.FC = () => {
 
           <ul className="mt-8 space-y-3 rounded-2xl bg-theme-paper p-5 text-sm text-gray-700">
             <li className="flex gap-3"><Package className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Packed together, gift-ready</li>
-            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Free shipping above {formatCurrency(BUSINESS.shipping.freeAbove)} · delivered in {BUSINESS.shipping.days}</li>
+            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Free shipping above {formatCurrency(shippingRules.freeAbove)} · delivered in {BUSINESS.shipping.days}</li>
             <li className="flex gap-3"><PhoneCall className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Cancel by phone within 2 hours of ordering</li>
             <li className="flex gap-3"><RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Damaged or wrong item? Report within 48 hours for a replacement</li>
           </ul>

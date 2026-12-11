@@ -2,10 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import PolicyLayout from '../../components/PolicyLayout';
 import { BUSINESS } from '../../content/business';
+import { useShipping } from '../../context/ShopConfigContext';
 
-const { freeAbove, charge, days } = BUSINESS.shipping;
-
-const ShippingPolicy: React.FC = () => (
+const ShippingPolicy: React.FC = () => {
+  const { freeAbove, charge, days } = useShipping();
+  return (
   <PolicyLayout
     title="Shipping & Delivery Policy"
     description={`${BUSINESS.name} ships across India. Free shipping on orders of ₹${freeAbove} or more, ₹${charge} below that; delivery in ${days}.`}
@@ -61,6 +62,7 @@ const ShippingPolicy: React.FC = () => (
       Email <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a> or call <a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>.
     </p>
   </PolicyLayout>
-);
+  );
+};
 
 export default ShippingPolicy;

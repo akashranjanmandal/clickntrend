@@ -2,6 +2,7 @@ import express from 'express';
 import { pool } from '../utils/db';
 import { requireAuth } from '../middleware/auth';
 import { getPaymentSettings } from '../utils/paymentSettings';
+import { getShippingSettings, normaliseShipping } from '../utils/shippingSettings';
 import { getThemeSettings, getCurrentTheme, normaliseThemeSettings } from '../utils/themeSettings';
 
 const router = express.Router();
@@ -17,6 +18,7 @@ router.get('/', async (req, res) => {
     if (!key) return res.status(400).json({ error: 'key is required' });
 
     if (key === 'payment') return res.json({ value: await getPaymentSettings() });
+    if (key === 'shipping') return res.json({ value: await getShippingSettings() });
     if (key === 'theme') return res.json({ value: await getCurrentTheme() });
     if (typeof key !== 'string' || !PUBLIC_KEYS.has(key)) return res.status(404).json({ value: null });
 
@@ -50,6 +52,28 @@ router.put('/admin/payment', requireAuth, async (req, res) => {
     };
     await pool.query(
       `INSERT INTO site_settings (key, value, updated_at) VALUES ('payment', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [JSON.stringify(value)]
+    );
+    res.json({ success: true, value });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: shipping rules (free-shipping minimum and flat charge)
+router.put('/admin/shipping', requireAuth, async (req, res) => {
+  try {
+    const current = await getShippingSettings();
+    for (const k of ['free_above', 'charge'] as const) {
+      const v = req.body?.[k];
+      if (v !== undefined && (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 100000)) {
+        return res.status(400).json({ error: k === 'charge' ? 'Shipping charge must be between ₹0 and ₹1,00,000' : 'Free-shipping minimum must be between ₹0 and ₹1,00,000' });
+      }
+    }
+    const value = normaliseShipping({ ...current, ...req.body });
+    await pool.query(
+      `INSERT INTO site_settings (key, value, updated_at) VALUES ('shipping', $1::jsonb, NOW())
        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
       [JSON.stringify(value)]
     );

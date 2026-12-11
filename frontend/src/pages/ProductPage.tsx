@@ -13,7 +13,7 @@ import ItemUnavailable from '../components/ItemUnavailable';
 import { shareItem, extractId } from '../utils/share';
 import { HighlightBadges, WishlistHeart } from '../components/CardExtras';
 import { BUSINESS } from '../content/business';
-import { useShopConfig } from '../context/ShopConfigContext';
+import { useShopConfig, useShipping } from '../context/ShopConfigContext';
 import { shopLink } from '../content/catalog';
 import { Upload, Type, Hammer } from 'lucide-react';
 
@@ -48,6 +48,7 @@ const ProductPage: React.FC = () => {
   const navigate = useNavigate();
   const { addItem } = useCart();
   const { occasions: allOccasions, recipients: allRecipients } = useShopConfig();
+  const shippingRules = useShipping();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -441,7 +442,7 @@ const ProductPage: React.FC = () => {
           {currentStock > 0 && currentStock <= 5 && <p className="mt-3 text-xs font-medium text-amber-700">Only {currentStock} left in stock</p>}
 
           <ul className="mt-8 space-y-3 rounded-2xl bg-theme-paper p-5 text-sm text-gray-700">
-            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" /><span>Order today and it should arrive <strong>{fmtDay(addWorkingDays(new Date(), 3))} – {fmtDay(addWorkingDays(new Date(), 5))}</strong> <span className="text-gray-500">(estimate, {BUSINESS.shipping.days})</span>. Free shipping above {formatCurrency(BUSINESS.shipping.freeAbove)}.</span></li>
+            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" /><span>Order today and it should arrive <strong>{fmtDay(addWorkingDays(new Date(), 3))} – {fmtDay(addWorkingDays(new Date(), 5))}</strong> <span className="text-gray-500">(estimate, {BUSINESS.shipping.days})</span>. Free shipping above {formatCurrency(shippingRules.freeAbove)}.</span></li>
             <li className="flex gap-3"><PhoneCall className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Changed your mind? Cancel by phone within 2 hours of ordering</li>
             <li className="flex gap-3"><RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />{product.is_customizable ? 'Made just for you — replaced if it arrives damaged (report within 48 hours)' : 'Easy returns within 7 days of delivery'}</li>
             {product.is_customizable && <li className="flex gap-3"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-theme-accent-dark" />Preview your personalisation before adding to cart</li>}
@@ -486,7 +487,7 @@ const ProductPage: React.FC = () => {
               </dl>
             </Fold>
             <Fold title="Shipping & returns">
-              <p>We ship across India; most orders arrive in {BUSINESS.shipping.days}. Shipping is free above {formatCurrency(BUSINESS.shipping.freeAbove)}, otherwise {formatCurrency(BUSINESS.shipping.charge)}.</p>
+              <p>We ship across India; most orders arrive in {BUSINESS.shipping.days}. Shipping is free above {formatCurrency(shippingRules.freeAbove)}, otherwise {formatCurrency(shippingRules.charge)}.</p>
               <p className="mt-2">Personalised gifts can’t be returned, but if anything arrives damaged or wrong we’ll replace or refund it. <Link to="/refund-policy" className="underline">Read the full policy</Link>.</p>
             </Fold>
           </div>

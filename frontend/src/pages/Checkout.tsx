@@ -11,12 +11,13 @@ import GoogleSignIn from '../components/GoogleSignIn';
 import { Address, formatAddress } from '../components/AddressForm';
 import { useSeo } from '../utils/seo';
 import { detectAddress } from '../utils/geolocation';
-import { BUSINESS } from '../content/business';
+import { useShipping } from '../context/ShopConfigContext';
 
 
 const Checkout: React.FC = () => {
   useSeo({ title: 'Checkout', noindex: true });
   const { items, total, clearCart, updatePrices } = useCart();
+  const shippingRules = useShipping();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
@@ -123,9 +124,9 @@ const Checkout: React.FC = () => {
 
   /* ---------------- CALCULATIONS ---------------- */
   const subtotal = total;
-  const FREE_SHIPPING_THRESHOLD = BUSINESS.shipping.freeAbove;
+  const FREE_SHIPPING_THRESHOLD = shippingRules.freeAbove;
   
-  const shippingCharge = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : BUSINESS.shipping.charge;
+  const shippingCharge = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : shippingRules.charge;
   const codCharge = paymentMethod === 'cod' && codSettings.cod_enabled ? codSettings.cod_charge : 0;
   const grandTotal = Math.max(
     subtotal + shippingCharge + codCharge - couponDiscount,
@@ -133,7 +134,7 @@ const Checkout: React.FC = () => {
   );
 
   const amountToFreeShipping = Math.max(FREE_SHIPPING_THRESHOLD - subtotal, 0);
-  const shippingProgress = Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
+  const shippingProgress = FREE_SHIPPING_THRESHOLD > 0 ? Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100) : 100;
 
   /* ---------------- HELPERS ---------------- */
   const ADDRESS_FIELDS = ['name', 'phone', 'alt_phone', 'address', 'city', 'state', 'pincode'];

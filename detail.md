@@ -193,7 +193,7 @@ One setting restyles the whole shop.
 - **Refunds** started from the control panel
 
 ### Shipping
-Free shipping on orders of ₹999 and above; a flat ₹99 below that.
+Free shipping above a minimum order value, and a flat charge below it. Both numbers (currently ₹999 and ₹99) are editable in the admin panel under Payments & COD → Shipping, and apply instantly to the cart progress bar, checkout, product pages, FAQ, shipping policy and the server's own order pricing.
 
 ### After the order
 - Confirmation page and email to the customer
@@ -237,7 +237,7 @@ Free shipping on orders of ₹999 and above; a flat ₹99 below that.
 | **Catalogue** | Products, Combos, Categories, Genders, Tag products, Shop setup | Manage items, variants, images, stock, bundles, occasions, recipients and home layout |
 | **Customers** | Customers, Coupons, Reviews | View and block accounts, design offers, approve reviews |
 | **Storefront** | Hero banners, Popups, Festival theme, Logo | Control the look and the campaigns |
-| **System** | Cloud storage, Payments & COD, My account | Browse and delete files, set payment options, manage admins |
+| **System** | Cloud storage, Payments & COD, My account | Browse and delete files, set payment options, COD fee and shipping rules, manage admins |
 
 ### Coupons with real rules
 Percentage or flat discounts, minimum order value, maximum discount cap, total and per-customer usage limits, start and end dates, category restrictions and usage history. Coupons apply to individual products, not to combos.

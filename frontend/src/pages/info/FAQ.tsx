@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import PolicyLayout from '../../components/PolicyLayout';
 import { BUSINESS } from '../../content/business';
+import { useShipping } from '../../context/ShopConfigContext';
 import { apiFetch } from '../../utils/api';
 
 interface FAQItem { q: string; a: React.ReactNode; text: string; category: string }
@@ -14,7 +15,7 @@ const FAQ: React.FC = () => {
     apiFetch('/api/settings?key=payment').then((res: any) => setCod(res?.value || null)).catch(() => {});
   }, []);
   const codOn = cod?.cod_enabled === true;
-  const { freeAbove, charge, days } = BUSINESS.shipping;
+  const { freeAbove, charge, days } = useShipping();
 
   const faqs: FAQItem[] = [
     { category: 'Ordering', q: 'How do I place an order?',

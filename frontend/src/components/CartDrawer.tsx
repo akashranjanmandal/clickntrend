@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { X, Minus, Plus, Trash2, ShoppingBag, Truck, PenTool } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { formatCurrency } from '../utils/helpers';
-import { BUSINESS } from '../content/business';
+import { useShipping } from '../context/ShopConfigContext';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -15,7 +15,7 @@ interface CartDrawerProps {
 const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
   const { items, removeItem, updateQuantity, total } = useCart();
   const navigate = useNavigate();
-  const freeAbove = BUSINESS.shipping.freeAbove;
+  const { freeAbove } = useShipping();
   const toFree = Math.max(0, freeAbove - total);
   const count = items.reduce((n, i) => n + i.quantity, 0);
 

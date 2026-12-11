@@ -1,6 +1,7 @@
 import { pool } from './db';
 import { getPaymentSettings } from './paymentSettings';
 import { evaluateCoupon } from './coupons';
+import { getShippingSettings } from './shippingSettings';
 
 /**
  * Server-side order pricing — the browser's prices are never trusted.
@@ -9,9 +10,8 @@ import { evaluateCoupon } from './coupons';
  *   product            = price + colour extra + size extra + personalisation fee (only if personalised)
  *   ready-made combo   = combo price (discount_price, else sum of its products)
  *   custom combo       = sum of its products by the product rule, minus the quantity discount
- * Then: shipping (free from ₹999, else ₹99) + COD fee (settings) − coupon (server-validated).
+ * Then: shipping (free above / flat charge, both set in the admin panel) + COD fee (settings) − coupon (server-validated).
  */
-export const SHIPPING = { freeAbove: 999, charge: 99 };
 /** Custom combo quantity discounts (also shown in the builder) — 10+ items keep 30% */
 export const CUSTOM_COMBO_TIERS = [
   { minItems: 10, discount: 30 }, { minItems: 6, discount: 25 }, { minItems: 5, discount: 15 }, { minItems: 3, discount: 10 },
@@ -153,7 +153,8 @@ export async function priceOrder(orderData: any, method: 'online' | 'cod'): Prom
     coupon_discount = result.coupon!.discount_amount;
   }
 
-  const shipping_charge = subtotal >= SHIPPING.freeAbove ? 0 : SHIPPING.charge;
+  const shipping = await getShippingSettings();
+  const shipping_charge = subtotal >= shipping.free_above ? 0 : shipping.charge;
   const cod_charge = method === 'cod' ? (await getPaymentSettings()).cod_charge : 0;
   const total_amount = Math.max(round2(subtotal + shipping_charge + cod_charge - coupon_discount), 0);
 

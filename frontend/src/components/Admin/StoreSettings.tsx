@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Settings, Wallet, RefreshCw, Save } from 'lucide-react';
+import { Settings, Wallet, RefreshCw, Save, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '../../utils/api';
 
@@ -7,6 +7,68 @@ interface PaymentSettings {
   cod_enabled: boolean;
   cod_charge: number;
 }
+
+interface ShippingSettings {
+  free_above: number;
+  charge: number;
+}
+
+/** Shipping rules: free-shipping minimum and the flat charge below it (used by cart, checkout and server pricing) */
+const ShippingCard: React.FC = () => {
+  const [saved, setSaved] = useState<ShippingSettings | null>(null);
+  const [freeAbove, setFreeAbove] = useState('');
+  const [charge, setCharge] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = (v: ShippingSettings) => { setSaved(v); setFreeAbove(String(v.free_above)); setCharge(String(v.charge)); };
+  useEffect(() => {
+    apiFetch('/api/settings?key=shipping').then((r: any) => load(r.value)).catch((e: any) => toast.error(`Failed to load shipping settings: ${e.message}`));
+  }, []);
+
+  if (!saved) return <div className="bg-white rounded-xl p-8 text-center"><RefreshCw className="h-8 w-8 animate-spin text-premium-gold mx-auto" /></div>;
+
+  const valid = freeAbove !== '' && charge !== '' && Number(freeAbove) >= 0 && Number(charge) >= 0;
+  const changed = freeAbove !== String(saved.free_above) || charge !== String(saved.charge);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const r = await apiFetch('/api/settings/admin/shipping', { method: 'PUT', body: JSON.stringify({ free_above: Number(freeAbove), charge: Number(charge) }) });
+      load(r.value);
+      toast.success('Shipping settings updated');
+    } catch (e: any) { toast.error(e.message); } finally { setSaving(false); }
+  };
+  const input = 'w-32 pl-7 pr-3 py-2 border rounded-lg focus:outline-none focus:border-premium-gold';
+
+  return (
+    <div className="bg-white rounded-xl shadow overflow-hidden">
+      <div className="p-6">
+        <h3 className="font-semibold flex items-center gap-2 mb-1"><Truck className="h-5 w-5 text-premium-gold" /> Shipping</h3>
+        <p className="text-sm text-gray-600 mb-4">Used by the cart, checkout, product pages, FAQ and shipping policy, and by the server when it prices an order.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="p-4 rounded-xl border">
+            <label className="font-medium block" htmlFor="free-above">Free shipping minimum</label>
+            <p className="text-sm text-gray-600 mt-1 mb-3">Orders with a subtotal at or above this ship free. Use 0 to make all shipping free.</p>
+            <div className="relative w-fit"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">₹</span>
+              <input id="free-above" type="number" min="0" max="100000" value={freeAbove} onChange={e => setFreeAbove(e.target.value)} className={input} /></div>
+          </div>
+          <div className="p-4 rounded-xl border">
+            <label className="font-medium block" htmlFor="ship-charge">Shipping charge</label>
+            <p className="text-sm text-gray-600 mt-1 mb-3">Flat fee for orders below the minimum.</p>
+            <div className="relative w-fit"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">₹</span>
+              <input id="ship-charge" type="number" min="0" max="100000" value={charge} onChange={e => setCharge(e.target.value)} className={input} /></div>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center gap-4">
+          <button type="button" disabled={!changed || !valid || saving} onClick={save}
+            className="flex items-center gap-2 px-4 py-2 bg-premium-gold text-white rounded-lg hover:bg-premium-burgundy disabled:opacity-40">
+            <Save className="h-4 w-4" /> Save shipping
+          </button>
+          {valid && <p className="text-sm text-gray-500">Customers see: free above ₹{Number(freeAbove).toLocaleString('en-IN')}, otherwise ₹{Number(charge).toLocaleString('en-IN')}.</p>}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const StoreSettings: React.FC = () => {
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
@@ -115,6 +177,8 @@ const StoreSettings: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <ShippingCard />
     </div>
   );
 };

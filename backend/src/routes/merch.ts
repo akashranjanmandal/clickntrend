@@ -5,6 +5,7 @@ import { isUuid, cleanText } from '../utils/validate';
 import { getCurrentTheme, THEME_IDS } from '../utils/themeSettings';
 import { activeHighlights } from '../utils/highlights';
 import { getShopLists, getShopSettings, normaliseShopSettings } from '../utils/shopConfig';
+import { getShippingSettings } from '../utils/shippingSettings';
 
 /**
  * Merchandising: highlight tags, occasions, recipients (all admin-managed lists),
@@ -35,8 +36,10 @@ const SOLD_SQL = `
 /** Lists and settings the menus, filters and home page are built from */
 router.get('/config', async (_req, res) => {
   try {
-    const [lists, settings] = await Promise.all([getShopLists(), getShopSettings()]);
-    res.json({ ...lists, ...settings });
+    const [lists, settings, shipping] = await Promise.all([getShopLists(), getShopSettings(), getShippingSettings()]);
+    // {free_above} / {charge} in the top-bar text follow the shipping rules automatically
+    const announcement = settings.announcement.replace(/\{free_above\}/g, String(shipping.free_above)).replace(/\{charge\}/g, String(shipping.charge));
+    res.json({ ...lists, ...settings, announcement, shipping });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
