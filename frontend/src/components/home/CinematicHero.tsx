@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Pause, Play } from 'lucide-react';
 import { HeroContent } from '../../types';
 import { useTheme } from '../../themes/ThemeContext';
+import { useShipping } from '../../context/ShopConfigContext';
 import ThemeParticles from '../../themes/ThemeParticles';
 import { gsap, useGSAP, prefersReducedMotion } from '../../motion/gsap';
 
@@ -39,6 +40,9 @@ const CtaLink: React.FC<{ to?: string; className: string; children: React.ReactN
 /** heroes = null while loading (the frame shows, the words wait for the admin content) */
 export default function CinematicHero({ heroes }: { heroes: HeroContent[] | null }) {
   const { theme, effects } = useTheme();
+  const { freeAbove, charge } = useShipping();
+  // {free_above} / {charge} in hero text follow the shipping settings (Admin → Payments & COD)
+  const fill = (t: string) => t.replace(/\{free_above\}/g, String(freeAbove)).replace(/\{charge\}/g, String(charge));
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const root = useRef<HTMLElement>(null);
@@ -111,7 +115,7 @@ export default function CinematicHero({ heroes }: { heroes: HeroContent[] | null
               <SplitTitle text={hero.title} />
               {hero.subtitle && (
                 <motion.p initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.55, ease }}
-                  className="mt-5 max-w-xl text-base leading-relaxed text-white/80 md:text-lg">{hero.subtitle}</motion.p>
+                  className="mt-5 max-w-xl text-base leading-relaxed text-white/80 md:text-lg">{fill(hero.subtitle)}</motion.p>
               )}
               <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.7, ease }}
                 className="mt-8 flex flex-wrap gap-3">
@@ -128,7 +132,7 @@ export default function CinematicHero({ heroes }: { heroes: HeroContent[] | null
               </motion.div>
               {!!hero.highlights?.length && (
                 <motion.ul initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.95 }} className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
-                  {hero.highlights.slice(0, 4).map(h => <li key={h} className="flex items-center gap-2"><span className="h-1 w-1 rounded-full bg-theme-accent-light" />{h}</li>)}
+                  {hero.highlights.slice(0, 4).map(h => <li key={h} className="flex items-center gap-2"><span className="h-1 w-1 rounded-full bg-theme-accent-light" />{fill(h)}</li>)}
                 </motion.ul>
               )}
             </motion.div>

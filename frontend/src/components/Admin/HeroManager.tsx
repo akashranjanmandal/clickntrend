@@ -792,7 +792,7 @@ const HeroManager: React.FC = () => {
                     onChange={(e) => setFormData({...formData, highlights: e.target.value})}
                     rows={3}
                     className="w-full px-4 py-2 border rounded-lg"
-                    placeholder={'Personalised with your photos & words\nFree shipping over ₹999\nDelivered across India'}
+                    placeholder={'Personalised with your photos & words\nFree shipping over ₹{free_above}\nDelivered across India'}
                   />
                   <p className="text-xs text-gray-500 mt-1">Optional. One per line (up to 6), shown as small points under the buttons on larger screens.</p>
                 </div>
