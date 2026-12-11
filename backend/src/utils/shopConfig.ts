@@ -34,7 +34,7 @@ export const DEFAULT_SHOP_SETTINGS: ShopSettings = {
     { label: '₹500 – ₹999', min: 500, max: 999 },
     { label: '₹1,000 & above', min: 1000, max: null },
   ],
-  announcement: 'Free shipping on orders above ₹499',
+  announcement: 'Free shipping on orders above ₹999',
   purchase_toasts: true,
   home_sections: [
     { id: 'bestseller', visible: true, eyebrow: 'Bestsellers', title: 'Most loved gifts', link_label: 'Shop bestsellers' },

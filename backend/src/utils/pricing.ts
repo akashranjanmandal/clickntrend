@@ -9,9 +9,9 @@ import { evaluateCoupon } from './coupons';
  *   product            = price + colour extra + size extra + personalisation fee (only if personalised)
  *   ready-made combo   = combo price (discount_price, else sum of its products)
  *   custom combo       = sum of its products by the product rule, minus the quantity discount
- * Then: shipping (free from ₹499, else ₹79) + COD fee (settings) − coupon (server-validated).
+ * Then: shipping (free from ₹999, else ₹99) + COD fee (settings) − coupon (server-validated).
  */
-export const SHIPPING = { freeAbove: 499, charge: 79 };
+export const SHIPPING = { freeAbove: 999, charge: 99 };
 /** Custom combo quantity discounts (also shown in the builder) — 10+ items keep 30% */
 export const CUSTOM_COMBO_TIERS = [
   { minItems: 10, discount: 30 }, { minItems: 6, discount: 25 }, { minItems: 5, discount: 15 }, { minItems: 3, discount: 10 },
@@ -140,7 +140,7 @@ export async function priceOrder(orderData: any, method: 'online' | 'cod'): Prom
   let coupon_code: string | null = null;
   let coupon_discount = 0;
   if (orderData.coupon_code) {
-    const cartCategories = [...new Set(categories.rows.map((r: any) => r.name))];
+    const cartCategories = [...new Set<string>(categories.rows.map((r: any) => r.name).filter((n: unknown): n is string => typeof n === 'string'))];
     const result = await evaluateCoupon({
       code: orderData.coupon_code,
       subtotal: round2(nonComboSubtotal),

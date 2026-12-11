@@ -11,6 +11,7 @@ import GoogleSignIn from '../components/GoogleSignIn';
 import { Address, formatAddress } from '../components/AddressForm';
 import { useSeo } from '../utils/seo';
 import { detectAddress } from '../utils/geolocation';
+import { BUSINESS } from '../content/business';
 
 
 const Checkout: React.FC = () => {
@@ -122,10 +123,9 @@ const Checkout: React.FC = () => {
 
   /* ---------------- CALCULATIONS ---------------- */
   const subtotal = total;
-  const FREE_SHIPPING_THRESHOLD = 499; // Make sure this matches your requirement
+  const FREE_SHIPPING_THRESHOLD = BUSINESS.shipping.freeAbove;
   
-  // FIX: Ensure shipping charge is calculated correctly
-  const shippingCharge = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 79;
+  const shippingCharge = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : BUSINESS.shipping.charge;
   const codCharge = paymentMethod === 'cod' && codSettings.cod_enabled ? codSettings.cod_charge : 0;
   const grandTotal = Math.max(
     subtotal + shippingCharge + codCharge - couponDiscount,

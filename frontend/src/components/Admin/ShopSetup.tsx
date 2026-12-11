@@ -133,7 +133,7 @@ const ShopSetup: React.FC = () => {
 
         {tab === 'announcement' && settings && (
           <div className="max-w-xl space-y-3">
-            <input className={field} maxLength={140} value={settings.announcement} placeholder="e.g. Free shipping on orders above ₹499"
+            <input className={field} maxLength={140} value={settings.announcement} placeholder="e.g. Free shipping on orders above ₹999"
               onChange={e => setSettings({ ...settings, announcement: e.target.value })} />
             <label className="flex items-start gap-2 pt-2 text-sm text-gray-700">
               <input type="checkbox" className="mt-1" checked={settings.purchase_toasts} onChange={e => setSettings({ ...settings, purchase_toasts: e.target.checked })} />

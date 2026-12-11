@@ -16,7 +16,7 @@ export const BUSINESS = {
   jurisdiction: 'the courts at Kolkata, West Bengal (including the High Court at Calcutta)',
   instagram: 'https://www.instagram.com/gftd_gifts/',
   facebook: 'https://www.facebook.com/profile.php?id=61588448025395',
-  shipping: { freeAbove: 499, charge: 79, days: '3–5 business days' },
+  shipping: { freeAbove: 999, charge: 99, days: '3–5 business days' },
   policiesUpdated: '29 October 2026',
 };
 
